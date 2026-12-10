@@ -62,18 +62,17 @@ python paired_masked.py --case-file spec_v41_flash_ep8_cases.json \
 
 ## 双卡结果
 
-2026-12-10 的全量复测覆盖任务书 B.1 的 28 档，每卡每档各做 48 对直接调用和 graph replay 计时，全部通过数值与 padding 检查。第 5、6 张卡的直接调用各有 **23/28** 档领先 DAS，graph replay 各有 **25/28** 档领先。两张卡在两种模式下均领先的用例有 **23/28** 档。Contiguous 的 14 档全部达标。 [直接调用结果](benchmarks/eager-summary.json) · [Graph replay 结果](benchmarks/graph-summary.json)
+2026-12-10 的全量复测覆盖任务书 B.1 的 28 档，每卡每档各做 48 对直接调用和 graph replay 计时，全部通过数值与 padding 检查。第 5、6 张卡直接调用分别有 **25/28**、**25/28** 档领先 DAS，graph replay 分别有 **25/28**、**24/28** 档领先。两种模式在两卡均领先的用例有 **24/28** 档，其中 contiguous 达标 **14/14** 档。 [直接调用结果](benchmarks/eager-summary.json) · [Graph replay 结果](benchmarks/graph-summary.json)
 
-小行数分块使 contiguous 的 E3/C16、E6/C16、E8/C32 在两张卡的 graph replay 均超过 DAS，分别快约 117、306、255 μs。
+此前的小行数分块复测中，contiguous 的 E3/C16、E6/C16、E8/C32 在两张卡的 graph replay 分别领先 DAS 约 117、306、255 μs。
+
+Masked E15/C64 与 E19/C64 的固定 tile 组合在模块加载时构造。双卡专项复测各做 192 对直接调用，相比上一版，E15/C64 快 2.83、2.68 μs，E19/C64 快 4.05、3.64 μs。两个 GEMM 的 GPU 内核保持相同，gate/up 中间输出和 down 最终输出逐元素一致。
 
 表中差值单位为 μs，正值表示 TileLang 慢于 DAS。
 
 | Masked shape | 直接调用第 5 / 6 张卡 | Graph replay 第 5 / 6 张卡 |
 | --- | ---: | ---: |
-| E6/C16 | 12.93 / 13.15 | 12.51 / 12.53 |
-| E8/C32 | 32.43 / 34.67 | 30.11 / 30.25 |
-| E11/C32 | 14.11 / 12.42 | 28.53 / 27.67 |
-| E15/C64 | 1.41 / 6.69 | 领先 / 领先 |
-| E19/C64 | 5.87 / 2.67 | 领先 / 领先 |
-
-针对两档 masked C64 再做每卡每档 192 对直接调用。E15/C64 在第 5、6 张卡分别领先 1.12 和 0.97 μs，E19/C64 分别落后 0.27 和 2.82 μs。上表和达标数采用同一轮全量复测结果。
+| E6/C16 | 13.07 / 13.95 | 12.59 / 12.67 |
+| E8/C32 | 33.17 / 34.73 | 29.93 / 30.60 |
+| E11/C32 | 13.79 / 14.07 | 26.78 / 26.31 |
+| E15/C64 | 领先 / 领先 | 领先 / 0.49 |

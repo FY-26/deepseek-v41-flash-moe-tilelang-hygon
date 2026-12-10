@@ -105,6 +105,18 @@ MASKED_DOWN_ADAPTIVE = {
 }
 
 MASKED_DOWN_C32_N32 = Tile(32, 32, 256, 128, masked_down_adaptive=True)
+MASKED_C64_E15_TILES = (
+    Tile(64, 32, 256, 256, cache_gate_a=True, gate_full_store=True,
+         k_order=1, gate_ilp=True, trans_c=True, rebase_weights=True, m_first=True,
+         aligned_rows=True),
+    replace(MASKED_DOWN_ADAPTIVE[64], adaptive_down_ilp=True,
+            down_expert_stride=2, down_k_stride=7),
+)
+MASKED_C64_E19_TILES = (
+    replace(MASKED_GATE_ADAPTIVE[64], k_order=1, gate_expert_stride=13, gate_k_stride=17),
+    replace(MASKED_DOWN_ADAPTIVE[64], k_order=1, transpose_adaptive_down=True,
+            adaptive_down_ilp=True, down_expert_stride=2),
+)
 
 
 def recommended_tiles(
@@ -115,6 +127,11 @@ def recommended_tiles(
     if layout == "masked":
         if max_rows_per_expert == 1 and expert_groups == 1:
             return MASKED_DECODE_GATE, MASKED_DECODE_DOWN
+        if row_extent == 64:
+            if expert_groups == 15:
+                return MASKED_C64_E15_TILES
+            if expert_groups == 19:
+                return MASKED_C64_E19_TILES
         scheduled = dict(m_first=True, trans_c=True, rebase_weights=True)
         aligned = dict(scheduled, aligned_rows=True)
         small_down = Tile(16, 128, 128, 128, m_first=True)
@@ -174,19 +191,6 @@ def recommended_tiles(
                 return gate, Tile(256, 256, 32, 1024, stages=2, direct_lds=True, **aligned)
             return gate, Tile(128, 128, 64, 512, lds_output=True, **aligned)
         if row_extent == 64:
-            if expert_groups == 15:
-                return (
-                    Tile(64, 32, 256, 256, cache_gate_a=True, gate_full_store=True,
-                         k_order=1, gate_ilp=True, **aligned),
-                    replace(MASKED_DOWN_ADAPTIVE[64], adaptive_down_ilp=True,
-                            down_expert_stride=2, down_k_stride=7),
-                )
-            if expert_groups == 19:
-                return (
-                    replace(MASKED_GATE_ADAPTIVE[64], k_order=1, gate_expert_stride=13, gate_k_stride=17),
-                    replace(MASKED_DOWN_ADAPTIVE[64], k_order=1, transpose_adaptive_down=True,
-                            adaptive_down_ilp=True, down_expert_stride=2),
-                )
             return Tile(64, 128, 64, 256, **aligned), Tile(64, 256, 64, 256, **aligned)
         if row_extent % 64 == 0:
             return (
