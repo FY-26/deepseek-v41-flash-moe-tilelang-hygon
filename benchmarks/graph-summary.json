@@ -1,0 +1,110 @@
+{
+  "date": "2026-12-10",
+  "cases": 28,
+  "pairs_per_case": 48,
+  "deepgemm_revision": "3910d3a89dcde925639e9997cb930370f00d2066",
+  "timing": "Paired GPU events for complete forward",
+  "mode": "graph",
+  "cards": {
+    "5": {
+      "wins": 22,
+      "gaps_us": {
+        "spec_contiguous_e3_c16": 76.626,
+        "spec_masked_e6_c16": 12.34,
+        "spec_contiguous_e6_c16": 0.84,
+        "spec_masked_e8_c32": 29.754,
+        "spec_contiguous_e8_c32": 89.774,
+        "spec_masked_e11_c32": 27.413
+      },
+      "layout_wins": {
+        "masked": 11,
+        "contiguous": 11
+      },
+      "paired_median_das_minus_tilelang_us": {
+        "spec_masked_e1_c8": 15.94,
+        "spec_contiguous_e1_c8": 151.806,
+        "spec_masked_e3_c16": 14.994,
+        "spec_contiguous_e3_c16": -76.626,
+        "spec_masked_e6_c16": -12.34,
+        "spec_contiguous_e6_c16": -0.84,
+        "spec_masked_e8_c32": -29.754,
+        "spec_contiguous_e8_c32": -89.774,
+        "spec_masked_e11_c32": -27.413,
+        "spec_contiguous_e11_c32": 26.367,
+        "spec_masked_e15_c64": 1.06,
+        "spec_contiguous_e15_c64": 33.286,
+        "spec_masked_e19_c64": 1.986,
+        "spec_contiguous_e19_c64": 164.132,
+        "spec_masked_e26_c96": 36.06,
+        "spec_contiguous_e26_c96": 117.167,
+        "spec_masked_e31_c128": 125.541,
+        "spec_contiguous_e31_c128": 80.353,
+        "spec_masked_e37_c192": 60.993,
+        "spec_contiguous_e37_c192": 192.827,
+        "spec_masked_e42_c256": 173.486,
+        "spec_contiguous_e42_c256": 211.1,
+        "spec_masked_e46_c128": 316.84,
+        "spec_contiguous_e46_c128": 318.12,
+        "spec_masked_e47_c192": 132.76,
+        "spec_contiguous_e47_c192": 256.88,
+        "spec_masked_e48_c256": 103.733,
+        "spec_contiguous_e48_c256": 316.493
+      },
+      "contiguous_e1_c8_medians_us": {
+        "tilelang": 69.713,
+        "das": 221.493
+      }
+    },
+    "6": {
+      "wins": 22,
+      "gaps_us": {
+        "spec_contiguous_e3_c16": 76.9,
+        "spec_masked_e6_c16": 12.393,
+        "spec_contiguous_e6_c16": 0.92,
+        "spec_masked_e8_c32": 30.008,
+        "spec_contiguous_e8_c32": 89.147,
+        "spec_masked_e11_c32": 26.873
+      },
+      "layout_wins": {
+        "masked": 11,
+        "contiguous": 11
+      },
+      "paired_median_das_minus_tilelang_us": {
+        "spec_masked_e1_c8": 15.94,
+        "spec_contiguous_e1_c8": 151.853,
+        "spec_masked_e3_c16": 15.187,
+        "spec_contiguous_e3_c16": -76.9,
+        "spec_masked_e6_c16": -12.393,
+        "spec_contiguous_e6_c16": -0.92,
+        "spec_masked_e8_c32": -30.008,
+        "spec_contiguous_e8_c32": -89.147,
+        "spec_masked_e11_c32": -26.873,
+        "spec_contiguous_e11_c32": 25.64,
+        "spec_masked_e15_c64": 0.327,
+        "spec_contiguous_e15_c64": 32.927,
+        "spec_masked_e19_c64": 3.54,
+        "spec_contiguous_e19_c64": 165.04,
+        "spec_masked_e26_c96": 36.327,
+        "spec_contiguous_e26_c96": 118.006,
+        "spec_masked_e31_c128": 127.333,
+        "spec_contiguous_e31_c128": 80.733,
+        "spec_masked_e37_c192": 67.707,
+        "spec_contiguous_e37_c192": 192.073,
+        "spec_masked_e42_c256": 173.346,
+        "spec_contiguous_e42_c256": 206.173,
+        "spec_masked_e46_c128": 297.26,
+        "spec_contiguous_e46_c128": 317.367,
+        "spec_masked_e47_c192": 134.346,
+        "spec_contiguous_e47_c192": 267.96,
+        "spec_masked_e48_c256": 107.659,
+        "spec_contiguous_e48_c256": 309.6
+      },
+      "contiguous_e1_c8_medians_us": {
+        "tilelang": 69.707,
+        "das": 221.56
+      }
+    }
+  },
+  "contiguous_das_reference": "asm1000 with launch arguments preallocated outside capture",
+  "contiguous_das_code_object_sha256": "1a93ae1148dbf7359f3b243893bced86f64a226748741b0a065d13029493e66c"
+}

@@ -72,3 +72,30 @@ __device__ __forceinline__ void launch_down(
                  nullptr, out + row * hidden, lane, col, valid);
 }
 }  // namespace decode_gemv
+
+
+namespace contiguous_decode {
+
+template <bool Gate>
+__device__ __forceinline__ void run(
+    const bfloat16_t *x, const bfloat16_t *w, const int32_t *meta, const void *route,
+    bfloat16_t *y, int rows, int col, int lane) {
+  constexpr int k = Gate ? decode_gemv::hidden : decode_gemv::intermediate;
+  constexpr int n = Gate ? decode_gemv::intermediate : decode_gemv::hidden;
+  for (int chunk = 0; chunk < rows; chunk += 64) {
+    const int slot = chunk + lane;
+    unsigned long long active = __ballot(slot < rows && meta[slot] == 0);
+    while (active) {
+      const int row = chunk + __ffsll(active) - 1;
+      const float *weights = nullptr;
+      if constexpr (Gate) {
+        weights = static_cast<const float *>(route) + row;
+      }
+      decode_gemv::project<Gate>(x + int64_t(row) * k, w, weights,
+                                 y + int64_t(row) * n, lane, col, 1);
+      active &= active - 1;
+    }
+  }
+}
+
+}  // namespace contiguous_decode

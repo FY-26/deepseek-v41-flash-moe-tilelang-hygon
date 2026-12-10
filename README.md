@@ -22,6 +22,8 @@ y = forward(
 
 Contiguous 布局按 256 行对齐每个专家段，`moe.contiguous_row_ids` 可生成元数据。`forward` 支持预分配 `intermediate` 和 `out`，只写有效行。输入张量须连续并位于同一个 HCU。
 
+当 `E=1` 且调用方传入 `max_rows_per_expert=1` 时，gfx936 上的 contiguous 前向使用 wave GEMV。它从设备上的专家元数据读取有效行，在同一张计算图内可接受元数据更新。
+
 ## 验证与复现
 
 实测环境是 gfx936、DTK 26.04、PyTorch 2.10.0 和 TileLang-Hygon 0.1.15（`e90d56fb16ed1641bd9fffe1a8f2f8547841db76`）。对照使用 Hygon DAS 提交 `3910d3a89dcde925639e9997cb930370f00d2066`。先按对应项目的说明构建并安装这两个依赖。 [TileLang-Hygon](https://github.com/tile-ai/tilelang-hygon) · [Hygon DAS](https://github.com/HYGON-AI/deepgemm-das)
@@ -45,16 +47,26 @@ python paired_masked.py --case-file spec_v41_flash_ep8_cases.json \
 
 `bench.py` 逐档枚举 DAS 通过数值检查的 gate/down 组合，以完整路径的实测耗时选择基线。DAS 权重打包、运算编译和缓冲区分配在计时前完成。`paired_masked.py` 交替测量默认 `forward` 和选中的 DAS 路径，覆盖两个布局并检查数值与 padding。
 
+原版 DAS 的 contiguous `asm1000` 在调用时用 `hipMalloc` 分配参数，HIP 拒绝在 capture 期间执行这一步。下列 graph 对照继续使用同一份 DAS 代码对象，并在 capture 前分配参数。脚本核对 DAS 两种启动方式的有效行 gate 输出和最终输出逐元素相同。
+
+```bash
+hipcc -std=c++17 --offload-arch=gfx936 -O2 -shared -fPIC \
+  das_contiguous_graph.hip -o audit/libdas_contiguous_graph.so
+python paired_masked.py --case-file spec_v41_flash_ep8_cases.json \
+  --baseline-file audit/modes.json --pci-bus "$PCI_BUS" --pairs 48 \
+  --graph --contiguous-asm-graph audit/libdas_contiguous_graph.so \
+  --out audit/graph.json
+```
+
 ## 双卡结果
 
-2026-12-10 的全量复测在第 5、6 张 gfx936 卡上分别执行。两张卡各有 **23/28 档**在直接调用配对中位数上领先 DAS。表中为未领先的五档，单位为 μs。
+2026-12-10 的全量复测覆盖 28 档，每卡每档 48 对交替计时。第 5、6 张卡的直接调用分别领先 DAS **25/28**、**24/28** 档，graph replay 均领先 **22/28** 档。Contiguous E1/C8 的 graph replay 在两卡均约 69.7 μs，DAS 约 221.5–221.6 μs。 [直接调用结果](benchmarks/eager-summary.json) · [Graph replay 结果](benchmarks/graph-summary.json)
 
-| Masked shape | 第 5 张卡落后 | 第 6 张卡落后 |
+直接调用中，表中 shape 仍有差距。单位为 μs，正值表示 TileLang 更慢。
+
+| Masked shape | 第 5 张卡差值 | 第 6 张卡差值 |
 | --- | ---: | ---: |
-| E6/C16 | 13.259 | 12.920 |
-| E8/C32 | 32.866 | 32.227 |
-| E11/C32 | 13.454 | 11.460 |
-| E15/C64 | 2.487 | 2.061 |
-| E19/C64 | 0.047 | 0.159 |
-
-本轮完整 graph replay 在进入首个 contiguous 用例时发生段错误，两张卡均只完成了首个 masked 用例。上表仅使用完成的 28 档直接调用配对数据。 [完整路径配对汇总](benchmarks/eager-summary.json)
+| E6/C16 | 13.087 | 13.720 |
+| E8/C32 | 32.200 | 32.553 |
+| E11/C32 | 14.393 | 13.760 |
+| E15/C64 | 领先 | 2.220 |

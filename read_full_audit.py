@@ -9,6 +9,7 @@ from statistics import median
 
 DAS_REVISION = "3910d3a89dcde925639e9997cb930370f00d2066"
 DAS_MODULE = "b7b2209a841436b9cf6e3e9e71bc977076133d9cc8d241e504079e4493f33914"
+DAS_CONTIGUOUS_CODE_OBJECT = "1a93ae1148dbf7359f3b243893bced86f64a226748741b0a065d13029493e66c"
 PCI = {4: "85:00.0", 5: "b5:00.0"}
 
 
@@ -53,6 +54,9 @@ def validate(directory, cases, card, pairs, eager_only):
             assert row["pci_bus"] == PCI[card] and row["graph_replay"] == (kind == "graph")
             assert row["das_modes"] == [selected[name]["deepgemm_gate_mode"], selected[name]["deepgemm_down_mode"]]
             assert accuracy(row["accuracy_against_das"])
+            if kind == "graph" and cases[name]["layout"] == "contiguous":
+                assert row["das_graph_reference"] == "asm1000_with_preallocated_arguments"
+                assert row["das_code_object_sha256"] == DAS_CONTIGUOUS_CODE_OBJECT
             assert len(row["samples_us"]) == pairs
             differences = []
             for sample in row["samples_us"]:

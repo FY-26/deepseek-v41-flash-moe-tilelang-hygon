@@ -29,6 +29,8 @@ def main():
     parser.add_argument("--previous-gate-tile", type=Path)
     parser.add_argument("--previous-down-tile", type=Path)
     parser.add_argument("--graph", action="store_true")
+    parser.add_argument("--contiguous-asm-graph", type=Path,
+                        help="HIP launcher with preallocated arguments for the DAS asm1000 code object.")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if args.pairs < 2:
@@ -38,11 +40,17 @@ def main():
         parser.error("Expected the specified gfx936 card.")
     cases = {r["name"]: r for r in json.loads(args.case_file.read_text())}
     modes = {r["case"]: r for r in json.loads(args.baseline_file.read_text())["cases"]}
+    selected = args.case or list(cases)
+    if args.graph and any(cases[name]["layout"] == "contiguous" for name in selected):
+        if not args.contiguous_asm_graph:
+            parser.error("DAS asm1000 allocates during capture. Supply --contiguous-asm-graph for contiguous graph timing.")
+        if not args.contiguous_asm_graph.is_file():
+            parser.error("The contiguous ASM graph launcher library is missing.")
     previous_orders = json.loads(args.previous_orders.read_text()) if args.previous_orders else {}
     previous_gate_tiles = json.loads(args.previous_gate_tile.read_text()) if args.previous_gate_tile else {}
     previous_down_tiles = json.loads(args.previous_down_tile.read_text()) if args.previous_down_tile else {}
     results = []
-    for name in args.case or cases:
+    for name in selected:
         entry = cases[name]
         layout = entry["layout"]
         masked = layout == "masked"
@@ -84,6 +92,22 @@ def main():
         error = compare(y_tl, y_das, valid)
         if not torch.isnan(mid_tl[~valid]).all().item() or not torch.isnan(y_tl[~valid]).all().item():
             raise AssertionError(f"{name} wrote into TileLang padding.")
+        graph_code_sha256 = None
+        if args.graph and not masked:
+            from das_contiguous_graph import ContiguousAsmGraph
+
+            assert (gate_mode, down_mode) == ("asm1000", "asm1000")
+            gate_expected = z[valid].clone()
+            final_expected = y_das[valid].clone()
+            gate = ContiguousAsmGraph(args.contiguous_asm_graph, x, wg, meta, z)
+            down = ContiguousAsmGraph(args.contiguous_asm_graph, mid_das, wd, meta, y_das)
+            assert gate.code_sha256 == down.code_sha256
+            graph_code_sha256 = gate.code_sha256
+            z.fill_(float("nan"))
+            y_das.fill_(float("nan"))
+            das_run()
+            assert torch.equal(z[valid], gate_expected)
+            assert torch.equal(y_das[valid], final_expected)
         begin = torch.cuda.Event(enable_timing=True)
         end = torch.cuda.Event(enable_timing=True)
 
@@ -120,6 +144,11 @@ def main():
             "median_diff_us": median(differences), "tilelang_faster_pairs": sum(d > 0 for d in differences),
             "samples_us": pairs,
         }
+        if graph_code_sha256 is not None:
+            assert torch.equal(z[valid], gate_expected)
+            assert torch.equal(y_das[valid], final_expected)
+            result["das_graph_reference"] = "asm1000_with_preallocated_arguments"
+            result["das_code_object_sha256"] = graph_code_sha256
         compared_config = (args.previous_down_option or args.previous_gate_ilp_off or args.previous_down_order or
                            args.previous_gate_order or name in previous_gate_tiles or name in previous_down_tiles)
         if name in previous_orders or compared_config:

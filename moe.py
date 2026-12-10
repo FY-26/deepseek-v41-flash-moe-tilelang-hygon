@@ -55,6 +55,7 @@ class Tile:
     down_k_stride: int = 1
     gate_expert_stride: int = 1
     gate_k_stride: int = 1
+    contiguous_decode_gemv: bool = False
 
 
 MASKED_DOWN_256_GENERIC = Tile(
@@ -88,6 +89,8 @@ CONTIGUOUS_LARGE_GATE = Tile(
 )
 MASKED_DECODE_GATE = Tile(1, 8, 512, 512, masked_decode_gemv=True)
 MASKED_DECODE_DOWN = Tile(1, 2, 256, 128, masked_decode_gemv=True)
+CONTIGUOUS_DECODE_GATE = Tile(1, 8, 512, 512, contiguous_decode_gemv=True)
+CONTIGUOUS_DECODE_DOWN = Tile(1, 2, 256, 128, contiguous_decode_gemv=True)
 MASKED_GATE_ADAPTIVE = {
     32: Tile(32, 32, 256, 128, masked_gate_adaptive=True),
     64: Tile(64, 32, 256, 256, masked_gate_adaptive=True),
@@ -192,6 +195,8 @@ def recommended_tiles(
             )
         return Tile(64, 128, 32, 256, stages=2, direct_lds=True), Tile(64, 128, 64, 256)
 
+    if max_rows_per_expert == 1 and expert_groups == 1:
+        return CONTIGUOUS_DECODE_GATE, CONTIGUOUS_DECODE_DOWN
     if max_rows_per_expert is not None and 192 <= max_rows_per_expert <= 256:
         return CONTIGUOUS_LARGE_GATE, CONTIGUOUS_DOWN_WAVE[256]
     gate = Tile(128, 128, 64, 512)
@@ -245,13 +250,14 @@ def _compile(masked: bool, gate_up: bool, tile: Tile, groups: int = LOCAL_EXPERT
         return compile_masked_adaptive(groups, tile.m, tile.n, tile.k, tile.threads, gate_up, k_order,
                                        tile.adaptive_down_ilp or tile.gate_ilp, tile.transpose_adaptive_down,
                                        expert_stride, k_stride)
-    if tile.masked_decode_gemv:
-        expected_tile = MASKED_DECODE_GATE if gate_up else MASKED_DECODE_DOWN
-        if not masked or groups != 1 or tile != expected_tile:
-            raise ValueError("The decode GEMV tile requires one masked expert group.")
+    if tile.masked_decode_gemv or tile.contiguous_decode_gemv:
+        tiles = (MASKED_DECODE_GATE, MASKED_DECODE_DOWN) if masked else (
+            CONTIGUOUS_DECODE_GATE, CONTIGUOUS_DECODE_DOWN)
+        if groups != 1 or tile != tiles[int(not gate_up)]:
+            raise ValueError("The decode GEMV tile requires one expert and a matching layout.")
         from decode_gemv import compile_decode_gemv
 
-        return compile_decode_gemv(groups, gate_up, tile.threads // 64)
+        return compile_decode_gemv(groups, gate_up, tile.threads // 64, contiguous=not masked)
     if tile.masked_down_wave or tile.contiguous_down_wave:
         if masked:
             wave_tiles = MASKED_DOWN_WAVE_TAIL_SKIP if tile.wave_skip_empty else MASKED_DOWN_WAVE
@@ -577,7 +583,7 @@ def gate_up(x, weights, metadata, routing_weights, *, layout, out=None, tile=Non
         tile = tile or recommended_tiles(layout, x.shape[1], expert_groups=weights.shape[0])[0]
         if tile.masked_gate_adaptive and x.shape[1] != tile.m:
             raise ValueError("The masked capacity must match the adaptive gate tile.")
-        if tile.masked_decode_gemv and not _supports_wave_down(x.device):
+        if (tile.masked_decode_gemv or tile.contiguous_decode_gemv) and not _supports_wave_down(x.device):
             raise ValueError("The decode GEMV tile requires gfx936.")
         if tile.aligned_rows and x.shape[1] % tile.m:
             raise ValueError("Masked capacity must be a multiple of the aligned M tile.")
@@ -599,7 +605,7 @@ def down(x, weights, metadata, *, layout, out=None, tile=None):
         tile = tile or recommended_tiles(layout, x.shape[1], expert_groups=weights.shape[0])[1]
         if tile.masked_down_adaptive and x.shape[1] != tile.m:
             raise ValueError("The masked capacity must match the adaptive down tile.")
-        if tile.masked_decode_gemv and not _supports_wave_down(x.device):
+        if (tile.masked_decode_gemv or tile.contiguous_decode_gemv) and not _supports_wave_down(x.device):
             raise ValueError("The decode GEMV tile requires gfx936.")
         if (tile.masked_down_wave or tile.contiguous_down_wave) and not _supports_wave_down(x.device):
             if not default_tile or not tile.masked_down_wave:
