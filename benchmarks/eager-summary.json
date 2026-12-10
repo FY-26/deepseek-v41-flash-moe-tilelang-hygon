@@ -1,0 +1,98 @@
+{
+  "date": "2026-12-10",
+  "cases": 28,
+  "pairs_per_case": 48,
+  "deepgemm_revision": "3910d3a89dcde925639e9997cb930370f00d2066",
+  "timing": "Paired GPU events for complete forward, eager mode",
+  "graph_replay_completed_cases_per_card": 1,
+  "cards": {
+    "5": {
+      "wins": 23,
+      "gaps_us": {
+        "spec_masked_e6_c16": 13.259,
+        "spec_masked_e8_c32": 32.866,
+        "spec_masked_e11_c32": 13.454,
+        "spec_masked_e15_c64": 2.487,
+        "spec_masked_e19_c64": 0.047
+      },
+      "layout_wins": {
+        "masked": 9,
+        "contiguous": 14
+      },
+      "paired_median_das_minus_tilelang_us": {
+        "spec_masked_e1_c8": 12.88,
+        "spec_contiguous_e1_c8": 0.354,
+        "spec_masked_e3_c16": 12.334,
+        "spec_contiguous_e3_c16": 52.187,
+        "spec_masked_e6_c16": -13.259,
+        "spec_contiguous_e6_c16": 191.101,
+        "spec_masked_e8_c32": -32.866,
+        "spec_contiguous_e8_c32": 140.26,
+        "spec_masked_e11_c32": -13.454,
+        "spec_contiguous_e11_c32": 259.193,
+        "spec_masked_e15_c64": -2.487,
+        "spec_contiguous_e15_c64": 269.466,
+        "spec_masked_e19_c64": -0.047,
+        "spec_contiguous_e19_c64": 412.3,
+        "spec_masked_e26_c96": 46.767,
+        "spec_contiguous_e26_c96": 350.826,
+        "spec_masked_e31_c128": 119.667,
+        "spec_contiguous_e31_c128": 339.647,
+        "spec_masked_e37_c192": 74.647,
+        "spec_contiguous_e37_c192": 479.866,
+        "spec_masked_e42_c256": 167.287,
+        "spec_contiguous_e42_c256": 500.047,
+        "spec_masked_e46_c128": 295.633,
+        "spec_contiguous_e46_c128": 583.966,
+        "spec_masked_e47_c192": 149.846,
+        "spec_contiguous_e47_c192": 422.62,
+        "spec_masked_e48_c256": 113.761,
+        "spec_contiguous_e48_c256": 455.573
+      }
+    },
+    "6": {
+      "wins": 23,
+      "gaps_us": {
+        "spec_masked_e6_c16": 12.92,
+        "spec_masked_e8_c32": 32.227,
+        "spec_masked_e11_c32": 11.46,
+        "spec_masked_e15_c64": 2.061,
+        "spec_masked_e19_c64": 0.159
+      },
+      "layout_wins": {
+        "masked": 9,
+        "contiguous": 14
+      },
+      "paired_median_das_minus_tilelang_us": {
+        "spec_masked_e1_c8": 12.913,
+        "spec_contiguous_e1_c8": 2.441,
+        "spec_masked_e3_c16": 12.526,
+        "spec_contiguous_e3_c16": 47.721,
+        "spec_masked_e6_c16": -12.92,
+        "spec_contiguous_e6_c16": 181.274,
+        "spec_masked_e8_c32": -32.227,
+        "spec_contiguous_e8_c32": 120.413,
+        "spec_masked_e11_c32": -11.46,
+        "spec_contiguous_e11_c32": 240.52,
+        "spec_masked_e15_c64": -2.061,
+        "spec_contiguous_e15_c64": 256.3,
+        "spec_masked_e19_c64": -0.159,
+        "spec_contiguous_e19_c64": 384.207,
+        "spec_masked_e26_c96": 48.394,
+        "spec_contiguous_e26_c96": 333.094,
+        "spec_masked_e31_c128": 119.927,
+        "spec_contiguous_e31_c128": 313.299,
+        "spec_masked_e37_c192": 75.166,
+        "spec_contiguous_e37_c192": 455.313,
+        "spec_masked_e42_c256": 166.707,
+        "spec_contiguous_e42_c256": 479.726,
+        "spec_masked_e46_c128": 290.654,
+        "spec_contiguous_e46_c128": 561.34,
+        "spec_masked_e47_c192": 150.207,
+        "spec_contiguous_e47_c192": 426.693,
+        "spec_masked_e48_c256": 117.773,
+        "spec_contiguous_e48_c256": 461.486
+      }
+    }
+  }
+}

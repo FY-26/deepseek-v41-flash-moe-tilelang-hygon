@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*.so
+*.co
+*.hsaco
+.pytest_cache/
+.tilelang/
+.venv/
+audit/
+core
+core.*
