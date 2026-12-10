@@ -119,6 +119,21 @@ MASKED_C64_E19_TILES = (
 )
 
 
+MASKED_C16_E6_TILES = (
+    MASKED_GATE_C16_COMBINED,
+    replace(MASKED_DOWN_ADAPTIVE[16], k_order=4, transpose_adaptive_down=True),
+)
+MASKED_C32_E8_TILES = (
+    replace(MASKED_GATE_C32_WIDE_K, gate_ilp=True, gate_expert_stride=3),
+    replace(MASKED_DOWN_C32_N32, k_order=1, adaptive_down_ilp=True,
+            transpose_adaptive_down=True),
+)
+MASKED_C32_E11_TILES = (
+    replace(MASKED_GATE_C32_WIDE_K, k_order=3, gate_ilp=True, gate_expert_stride=3),
+    replace(MASKED_DOWN_ADAPTIVE[32], k_order=2),
+)
+
+
 def recommended_tiles(
     layout: str, row_extent: int, *,
     max_rows_per_expert: int | None = None, expert_groups: int | None = None,
@@ -132,17 +147,19 @@ def recommended_tiles(
                 return MASKED_C64_E15_TILES
             if expert_groups == 19:
                 return MASKED_C64_E19_TILES
+        if row_extent == 16 and expert_groups == 6:
+            return MASKED_C16_E6_TILES
+        if row_extent == 32:
+            if expert_groups == 8:
+                return MASKED_C32_E8_TILES
+            if expert_groups == 11:
+                return MASKED_C32_E11_TILES
         scheduled = dict(m_first=True, trans_c=True, rebase_weights=True)
         aligned = dict(scheduled, aligned_rows=True)
         small_down = Tile(16, 128, 128, 128, m_first=True)
         if row_extent <= 8:
             return Tile(32, 128, 64, 128, **scheduled), small_down
         if row_extent == 16:
-            if expert_groups == 6:
-                return (
-                    MASKED_GATE_C16_COMBINED,
-                    replace(MASKED_DOWN_ADAPTIVE[16], k_order=4, transpose_adaptive_down=True),
-                )
             return (
                 Tile(16, 32, 256, 128, cache_gate_a=True, gate_full_store=True, **aligned),
                 Tile(16, 64, 256, 128, **aligned),
@@ -150,17 +167,6 @@ def recommended_tiles(
         if row_extent <= 16:
             return Tile(16, 128, 64, 128, m_first=True), small_down
         if row_extent == 32:
-            if expert_groups == 8:
-                return (
-                    replace(MASKED_GATE_C32_WIDE_K, gate_ilp=True, gate_expert_stride=3),
-                    replace(MASKED_DOWN_C32_N32, k_order=1, adaptive_down_ilp=True,
-                            transpose_adaptive_down=True),
-                )
-            if expert_groups == 11:
-                return (
-                    replace(MASKED_GATE_C32_WIDE_K, k_order=3, gate_ilp=True, gate_expert_stride=3),
-                    replace(MASKED_DOWN_ADAPTIVE[32], k_order=2),
-                )
             return (
                 Tile(32, 64, 128, 128, cache_gate_a=True, gate_full_store=True, **aligned),
                 Tile(32, 128, 128, 128, **scheduled),

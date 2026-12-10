@@ -1,102 +1,103 @@
 {
   "date": "2026-12-10",
   "cases": 28,
-  "pairs_per_case": 48,
+  "pairs_per_case": 96,
   "deepgemm_revision": "3910d3a89dcde925639e9997cb930370f00d2066",
   "timing": "Paired GPU events for complete forward",
   "mode": "graph",
   "cards": {
     "5": {
-      "wins": 25,
-      "gaps_us": {
-        "spec_masked_e6_c16": 12.587,
-        "spec_masked_e8_c32": 29.927,
-        "spec_masked_e11_c32": 26.78
-      },
-      "layout_wins": {
-        "masked": 11,
-        "contiguous": 14
-      },
-      "paired_median_das_minus_tilelang_us": {
-        "spec_masked_e1_c8": 15.92,
-        "spec_contiguous_e1_c8": 152.246,
-        "spec_masked_e3_c16": 15.8,
-        "spec_contiguous_e3_c16": 116.686,
-        "spec_masked_e6_c16": -12.587,
-        "spec_contiguous_e6_c16": 306.587,
-        "spec_masked_e8_c32": -29.927,
-        "spec_contiguous_e8_c32": 254.253,
-        "spec_masked_e11_c32": -26.78,
-        "spec_contiguous_e11_c32": 465.42,
-        "spec_masked_e15_c64": 1.16,
-        "spec_contiguous_e15_c64": 32.3,
-        "spec_masked_e19_c64": 3.913,
-        "spec_contiguous_e19_c64": 163.327,
-        "spec_masked_e26_c96": 33.973,
-        "spec_contiguous_e26_c96": 118.686,
-        "spec_masked_e31_c128": 128.026,
-        "spec_contiguous_e31_c128": 79.581,
-        "spec_masked_e37_c192": 66.02,
-        "spec_contiguous_e37_c192": 181.267,
-        "spec_masked_e42_c256": 172.34,
-        "spec_contiguous_e42_c256": 214.572,
-        "spec_masked_e46_c128": 297.68,
-        "spec_contiguous_e46_c128": 325.933,
-        "spec_masked_e47_c192": 135.327,
-        "spec_contiguous_e47_c192": 260.593,
-        "spec_masked_e48_c256": 107.9,
-        "spec_contiguous_e48_c256": 312.707
-      },
-      "contiguous_e1_c8_medians_us": {
-        "tilelang": 69.9,
-        "das": 222.18
-      }
-    },
-    "6": {
       "wins": 24,
       "gaps_us": {
-        "spec_masked_e6_c16": 12.666,
-        "spec_masked_e8_c32": 30.599,
-        "spec_masked_e11_c32": 26.314,
-        "spec_masked_e15_c64": 0.494
+        "spec_masked_e6_c16": 12.28,
+        "spec_masked_e8_c32": 29.687,
+        "spec_masked_e11_c32": 26.774,
+        "spec_masked_e15_c64": 0.693
       },
       "layout_wins": {
         "masked": 10,
         "contiguous": 14
       },
       "paired_median_das_minus_tilelang_us": {
-        "spec_masked_e1_c8": 16.066,
-        "spec_contiguous_e1_c8": 152.253,
-        "spec_masked_e3_c16": 15.233,
-        "spec_contiguous_e3_c16": 117.267,
-        "spec_masked_e6_c16": -12.666,
-        "spec_contiguous_e6_c16": 306.707,
-        "spec_masked_e8_c32": -30.599,
-        "spec_contiguous_e8_c32": 254.959,
-        "spec_masked_e11_c32": -26.314,
-        "spec_contiguous_e11_c32": 468.559,
-        "spec_masked_e15_c64": -0.494,
-        "spec_contiguous_e15_c64": 32.367,
-        "spec_masked_e19_c64": 5.614,
-        "spec_contiguous_e19_c64": 164.219,
-        "spec_masked_e26_c96": 37.287,
-        "spec_contiguous_e26_c96": 119.154,
-        "spec_masked_e31_c128": 125.96,
-        "spec_contiguous_e31_c128": 81.947,
-        "spec_masked_e37_c192": 65.326,
-        "spec_contiguous_e37_c192": 192.654,
-        "spec_masked_e42_c256": 165.313,
-        "spec_contiguous_e42_c256": 221.454,
-        "spec_masked_e46_c128": 314.653,
-        "spec_contiguous_e46_c128": 317.94,
-        "spec_masked_e47_c192": 134.587,
-        "spec_contiguous_e47_c192": 265.053,
-        "spec_masked_e48_c256": 107.94,
-        "spec_contiguous_e48_c256": 312.127
+        "spec_masked_e1_c8": 15.987,
+        "spec_contiguous_e1_c8": 151.907,
+        "spec_masked_e3_c16": 15.247,
+        "spec_contiguous_e3_c16": 114.973,
+        "spec_masked_e6_c16": -12.28,
+        "spec_contiguous_e6_c16": 305.866,
+        "spec_masked_e8_c32": -29.687,
+        "spec_contiguous_e8_c32": 254.427,
+        "spec_masked_e11_c32": -26.774,
+        "spec_contiguous_e11_c32": 466.527,
+        "spec_masked_e15_c64": -0.693,
+        "spec_contiguous_e15_c64": 31.894,
+        "spec_masked_e19_c64": 3.787,
+        "spec_contiguous_e19_c64": 164.773,
+        "spec_masked_e26_c96": 39.014,
+        "spec_contiguous_e26_c96": 119.507,
+        "spec_masked_e31_c128": 128.993,
+        "spec_contiguous_e31_c128": 81.834,
+        "spec_masked_e37_c192": 67.214,
+        "spec_contiguous_e37_c192": 193.52,
+        "spec_masked_e42_c256": 175.733,
+        "spec_contiguous_e42_c256": 220.98,
+        "spec_masked_e46_c128": 293.894,
+        "spec_contiguous_e46_c128": 318.5,
+        "spec_masked_e47_c192": 134.834,
+        "spec_contiguous_e47_c192": 266.42,
+        "spec_masked_e48_c256": 106.68,
+        "spec_contiguous_e48_c256": 306.84
       },
       "contiguous_e1_c8_medians_us": {
-        "tilelang": 69.353,
-        "das": 221.567
+        "tilelang": 69.653,
+        "das": 221.6
+      }
+    },
+    "6": {
+      "wins": 24,
+      "gaps_us": {
+        "spec_masked_e6_c16": 12.68,
+        "spec_masked_e8_c32": 29.78,
+        "spec_masked_e11_c32": 27.154,
+        "spec_masked_e15_c64": 0.467
+      },
+      "layout_wins": {
+        "masked": 10,
+        "contiguous": 14
+      },
+      "paired_median_das_minus_tilelang_us": {
+        "spec_masked_e1_c8": 15.98,
+        "spec_contiguous_e1_c8": 152.067,
+        "spec_masked_e3_c16": 15.694,
+        "spec_contiguous_e3_c16": 116.566,
+        "spec_masked_e6_c16": -12.68,
+        "spec_contiguous_e6_c16": 306.472,
+        "spec_masked_e8_c32": -29.78,
+        "spec_contiguous_e8_c32": 254.993,
+        "spec_masked_e11_c32": -27.154,
+        "spec_contiguous_e11_c32": 466.286,
+        "spec_masked_e15_c64": -0.467,
+        "spec_contiguous_e15_c64": 32.999,
+        "spec_masked_e19_c64": 2.747,
+        "spec_contiguous_e19_c64": 164.7,
+        "spec_masked_e26_c96": 39.326,
+        "spec_contiguous_e26_c96": 117.613,
+        "spec_masked_e31_c128": 128.487,
+        "spec_contiguous_e31_c128": 82.56,
+        "spec_masked_e37_c192": 68.834,
+        "spec_contiguous_e37_c192": 193.707,
+        "spec_masked_e42_c256": 176.866,
+        "spec_contiguous_e42_c256": 221.76,
+        "spec_masked_e46_c128": 317.907,
+        "spec_contiguous_e46_c128": 316.96,
+        "spec_masked_e47_c192": 136.047,
+        "spec_contiguous_e47_c192": 266.352,
+        "spec_masked_e48_c256": 102.594,
+        "spec_contiguous_e48_c256": 314.08
+      },
+      "contiguous_e1_c8_medians_us": {
+        "tilelang": 69.72,
+        "das": 221.779
       }
     }
   },
