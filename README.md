@@ -24,6 +24,8 @@ Contiguous 布局按 256 行对齐每个专家段，`moe.contiguous_row_ids` 可
 
 当 `E=1` 且调用方传入 `max_rows_per_expert=1` 时，gfx936 上的 contiguous 前向使用 wave GEMV。它从设备上的专家元数据读取有效行，在同一张计算图内可接受元数据更新。
 
+当调用方给出的每专家有效行数上界不超过 32 时，contiguous 的 gate/up 和 down 按该上界选用 16 或 32 行分块。判断与写回仍使用设备上的行元数据。
+
 ## 验证与复现
 
 实测环境是 gfx936、DTK 26.04、PyTorch 2.10.0 和 TileLang-Hygon 0.1.15（`e90d56fb16ed1641bd9fffe1a8f2f8547841db76`）。对照使用 Hygon DAS 提交 `3910d3a89dcde925639e9997cb930370f00d2066`。先按对应项目的说明构建并安装这两个依赖。 [TileLang-Hygon](https://github.com/tile-ai/tilelang-hygon) · [Hygon DAS](https://github.com/HYGON-AI/deepgemm-das)
@@ -60,13 +62,18 @@ python paired_masked.py --case-file spec_v41_flash_ep8_cases.json \
 
 ## 双卡结果
 
-2026-12-10 的全量复测覆盖 28 档，每卡每档 48 对交替计时。第 5、6 张卡的直接调用分别领先 DAS **25/28**、**24/28** 档，graph replay 均领先 **22/28** 档。Contiguous E1/C8 的 graph replay 在两卡均约 69.7 μs，DAS 约 221.5–221.6 μs。 [直接调用结果](benchmarks/eager-summary.json) · [Graph replay 结果](benchmarks/graph-summary.json)
+2026-12-10 的全量复测覆盖任务书 B.1 的 28 档，每卡每档各做 48 对直接调用和 graph replay 计时，全部通过数值与 padding 检查。第 5、6 张卡的直接调用各有 **23/28** 档领先 DAS，graph replay 各有 **25/28** 档领先。两张卡在两种模式下均领先的用例有 **23/28** 档。Contiguous 的 14 档全部达标。 [直接调用结果](benchmarks/eager-summary.json) · [Graph replay 结果](benchmarks/graph-summary.json)
 
-直接调用中，表中 shape 仍有差距。单位为 μs，正值表示 TileLang 更慢。
+小行数分块使 contiguous 的 E3/C16、E6/C16、E8/C32 在两张卡的 graph replay 均超过 DAS，分别快约 117、306、255 μs。
 
-| Masked shape | 第 5 张卡差值 | 第 6 张卡差值 |
+表中差值单位为 μs，正值表示 TileLang 慢于 DAS。
+
+| Masked shape | 直接调用第 5 / 6 张卡 | Graph replay 第 5 / 6 张卡 |
 | --- | ---: | ---: |
-| E6/C16 | 13.087 | 13.720 |
-| E8/C32 | 32.200 | 32.553 |
-| E11/C32 | 14.393 | 13.760 |
-| E15/C64 | 领先 | 2.220 |
+| E6/C16 | 12.93 / 13.15 | 12.51 / 12.53 |
+| E8/C32 | 32.43 / 34.67 | 30.11 / 30.25 |
+| E11/C32 | 14.11 / 12.42 | 28.53 / 27.67 |
+| E15/C64 | 1.41 / 6.69 | 领先 / 领先 |
+| E19/C64 | 5.87 / 2.67 | 领先 / 领先 |
+
+针对两档 masked C64 再做每卡每档 192 对直接调用。E15/C64 在第 5、6 张卡分别领先 1.12 和 0.97 μs，E19/C64 分别落后 0.27 和 2.82 μs。上表和达标数采用同一轮全量复测结果。

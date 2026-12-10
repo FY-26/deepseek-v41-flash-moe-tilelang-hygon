@@ -197,6 +197,13 @@ def recommended_tiles(
 
     if max_rows_per_expert == 1 and expert_groups == 1:
         return CONTIGUOUS_DECODE_GATE, CONTIGUOUS_DECODE_DOWN
+    if max_rows_per_expert is not None and 0 < max_rows_per_expert <= 32:
+        rows = 16 if max_rows_per_expert <= 16 else 32
+        return (
+            Tile(rows, 32, 256, 128, trans_c=True, rebase_weights=True, cache_gate_a=True),
+            Tile(rows, 64, 128, 128, direct_lds=True, trans_c=True, rebase_weights=True,
+                 direct_a_regs=True),
+        )
     if max_rows_per_expert is not None and 192 <= max_rows_per_expert <= 256:
         return CONTIGUOUS_LARGE_GATE, CONTIGUOUS_DOWN_WAVE[256]
     gate = Tile(128, 128, 64, 512)

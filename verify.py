@@ -5,7 +5,7 @@ import argparse
 import torch
 import torch.nn.functional as F
 
-from moe import HIDDEN, INTERMEDIATE, LOCAL_EXPERTS, contiguous_row_ids, forward, local_expert_range
+from moe import CONTIGUOUS_ALIGNMENT, HIDDEN, INTERMEDIATE, LOCAL_EXPERTS, contiguous_row_ids, forward, local_expert_range
 
 
 def check_mask_graph_replay(gate_weights, down_weights, capacity):
@@ -73,7 +73,7 @@ def main():
         capacities = args.masked_capacities or (16, 32, 37, 64, 96, 128, 192, 256)
         cases.extend(("masked", capacity) for capacity in capacities)
     if args.layout in ("contiguous", "both"):
-        cases.append(("contiguous", 37))
+        cases.extend(("contiguous", capacity) for capacity in (16, 32, 37))
     for layout, capacity in cases:
         counts = [0] * args.groups
         for expert, count in [(1, 1), (5, 17), (7, capacity - 5), (args.groups - 1, capacity)]:
@@ -94,9 +94,13 @@ def main():
         route = torch.rand(prefix, device=device)
         inter = torch.full((*prefix, INTERMEDIATE), float("nan"), dtype=bf, device=device)
         y = torch.full((*prefix, HIDDEN), float("nan"), dtype=bf, device=device)
-        forward(
-            x, gate_weights, down_weights, meta, route, layout=layout, intermediate=inter, out=y
-        )
+        def run():
+            return forward(
+                x, gate_weights, down_weights, meta, route, layout=layout, intermediate=inter, out=y,
+                max_rows_per_expert=capacity if layout == "contiguous" else None,
+            )
+
+        run()
         clipped = 0
         for expert, pos in segments:
             gate, up = (x[pos].float() @ gate_weights[expert].float().T).to(bf).float().chunk(2, -1)
@@ -123,6 +127,20 @@ def main():
                 x[:0], gate_weights, down_weights, meta[:0], route[:0], layout=layout
             )
             assert empty.shape == (0, HIDDEN)
+            if args.graph_replay and capacity <= 32:
+                original = y.clone()
+                graph = torch.cuda.CUDAGraph()
+                with torch.cuda.graph(graph):
+                    run()
+                suffix = torch.arange(meta.numel(), device=device) % CONTIGUOUS_ALIGNMENT >= 8
+                meta.masked_fill_(suffix, -1)
+                inter.fill_(float("nan"))
+                y.fill_(float("nan"))
+                graph.replay()
+                valid = meta >= 0
+                torch.testing.assert_close(y[valid], original[valid], rtol=0, atol=0)
+                assert torch.isnan(inter[~valid]).all() and torch.isnan(y[~valid]).all()
+                print(f"contiguous graph replay with C={capacity} and shortened expert segments: PASS", flush=True)
         print(f"{layout} C={capacity}: PASS, {sum(counts)} valid rows, "
               f"{clipped} clipped elements", flush=True)
     if args.graph_replay:
