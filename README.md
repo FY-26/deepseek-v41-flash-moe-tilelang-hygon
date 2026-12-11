@@ -127,3 +127,11 @@ python sweep_das_masked_graph.py --cases spec_v41_flash_ep8_cases.json \
 任务书 mask 下，每卡每模式各做 128 对完整前向计时。第 5、6 张卡的 Eager 分别比 `5c44824` 快 3.74、1.62 μs，Graph 快 3.68、1.54 μs。通过正常入口编译的 gfx936 指令与专项计时版本一致。 [配对结果和全量回归](benchmarks/e8-short-gate-summary.json)
 
 28 档全量回归中，25 档在两卡两种模式都超过 DAS `3910d3a`。E8/C32 的 Graph 在两卡均慢约 27.27 μs。第 5 张卡按先前筛出的组合复测 DAS `9091fc0`，Eager 仍慢 26.84 μs，Graph 慢 27.93 μs。
+
+## E11/C32 的 down 累加布局
+
+E11/C32 down 在 LDS 读取时调整列顺序，并交换 MMAC 的 A/W 操作数。单条 lane 持有同一行的四个相邻输出列。TileLang 用 gfx936 的 ILP 调度编译该阶段，继续接收原始 K-major 权重。
+
+在正常前向上，每卡每模式各做 192 组交叉计时，每组包含两种执行顺序。与 `2198c6b` 相比，第 5、6 张卡的 Eager 分别快 0.38 和 0.45 μs，Graph 快 0.37 和 0.31 μs。发布入口生成的 gfx936 指令与专项计时版本一致。 [配对数据与发布回归](benchmarks/e11-transposed-down-ilp-summary.json)
+
+任务书 28 档全量回归在两卡通过 BF16 数值和 padding 检查。每档每模式 96 对，Eager 两卡各有 26 档领先，Graph 两卡各有 25 档领先。两卡两种模式同时领先的用例有 25 档。E11/C32 的 Graph 在第 5、6 张卡分别落后 DAS `3910d3a` 17.62 和 18.13 μs。

@@ -31,7 +31,7 @@ def _compile_masked_c32_native(groups, gate_up):
 
     @tilelang.jit(
         target="auto",
-        compile_flags=[GFX936_MAX_ILP_FLAG] if gate_up else None,
+        compile_flags=[GFX936_MAX_ILP_FLAG],
         pass_configs={"tl.enable_fast_math": True, "tl.disable_thread_storage_sync": True},
     )
     def build():

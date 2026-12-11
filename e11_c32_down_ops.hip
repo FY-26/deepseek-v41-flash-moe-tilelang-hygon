@@ -1,6 +1,5 @@
 // Generated from the measured TileLang-Hygon gfx936 E11/C32 specialization.
 // The TileLang launcher owns the aligned dynamic LDS arena.
-// Measured device-source SHA-256: a7f44bf56ce880704f950ee4a43ea2830b756a7a58a8e12ed149c7b58ba81a07
 #include <hip/hip_runtime.h>
 #include <tl_templates/hcu/atomic.h>
 #include <tl_templates/hcu/gemm.h>
@@ -19,7 +18,8 @@ __device__ __forceinline__ void issue(
     int iteration, int k_block, bool valid = true) {
   const int tid = static_cast<int>(threadIdx.x);
   const int row = 4 * iteration + (tid >> 5);
-  const int vector = (tid & 31) ^ (row & XorMask);
+  const int virtual_row = ((row & 3) << 2) | ((row >> 2) & 3);
+  const int vector = (tid & 31) ^ ((virtual_row & XorMask) << 1);
   const int output_col = 64 * static_cast<int>(blockIdx.x) + row;
   const int offset = static_cast<int>(blockIdx.y) * 11796480 + output_col * 2304
                      + k_block * 256 + vector * 8;
@@ -36,11 +36,37 @@ template <int XorMask, bool WideM>
 __device__ __forceinline__ uint4 consume(const bfloat16_t *slot, int column_fragment, int k_phase) {
   const int tid = static_cast<int>(threadIdx.x);
   const int lane = tid & 63;
-  const int row = 16 * column_fragment + (lane & 15) + (WideM ? 0 : 32 * (tid >> 6));
-  const int vector = (4 * k_phase + (lane >> 4)) ^ (row & XorMask);
+  const int virtual_row = lane & 15;
+  // Map the four accumulators per lane to consecutive output columns.
+  const int physical_row = ((virtual_row & 3) << 2) | (virtual_row >> 2);
+  const int row = 16 * column_fragment + physical_row + (WideM ? 0 : 32 * (tid >> 6));
+  const int vector = (4 * k_phase + (lane >> 4)) ^ ((virtual_row & XorMask) << 1);
   return *reinterpret_cast<const uint4 *>(slot + row * 256 + vector * 8);
 }
 }
+
+
+namespace v41_e11_transposed_store {
+template <bool Wide>
+__device__ __forceinline__ void write(const float* acc, bfloat16_t* output, int valid) {
+  const int tid = static_cast<int>(threadIdx.x);
+  const int lane = tid & 63;
+  const int wave = tid >> 6;
+  const int row = (Wide ? 16 * wave : 0) + (lane & 15);
+  const int column = static_cast<int>(blockIdx.x) * 64 + (Wide ? 0 : 32 * wave) + (lane >> 4) * 4;
+  const int base = (static_cast<int>(blockIdx.y) * 32 + row) * 5120 + column;
+  if (row < valid) {
+    #pragma unroll
+    for (int fragment = 0; fragment < (Wide ? 4 : 2); ++fragment) {
+      const int start = base + fragment * 16;
+      #pragma unroll
+      for (int element = 0; element < 4; ++element) {
+        output[start + element] = bfloat16_t(acc[fragment * 4 + element]);
+      }
+    }
+  }
+}
+}  // namespace v41_e11_transposed_store
 
 __device__ __forceinline__ void v41_e11_c32_down(int* __restrict__ Counts, bfloat16_t* __restrict__ W, bfloat16_t* __restrict__ X, bfloat16_t* __restrict__ Y, void* buf_dyn_shmem) {
   const int32x4_t W_cp_async_resource = tl::make_wave_buffer_resource(reinterpret_cast<const void *>(W), 0xfffffffcu);
@@ -109,7 +135,7 @@ __device__ __forceinline__ void v41_e11_c32_down(int* __restrict__ Counts, bfloa
             for (int kp = 0; kp < 2; ++kp) {
               #pragma unroll
               for (int j_1 = 0; j_1 < 4; ++j_1) {
-                *(((float32x4*)projection) + j_1) = __builtin_hcu_mmac_f32_16x16x16_bf16(*(((bfloat16x4_vec*)B_local[p]) + ((j_1 * 2) + kp)), *(((bfloat16x4_vec*)a) + ((ki * 2) + kp)), *((float32x4*)projection + j_1));
+                *(((float32x4*)projection) + j_1) = __builtin_hcu_mmac_f32_16x16x16_bf16(*(((bfloat16x4_vec*)a) + ((ki * 2) + kp)), *(((bfloat16x4_vec*)B_local[p]) + ((j_1 * 2) + kp)), *((float32x4*)projection + j_1));
               }
             }
           }
@@ -204,17 +230,13 @@ v41_e11_adjacent_w::issue<3, true>(reinterpret_cast<bfloat16_t *>(w_1), W, W_cp_
           for (int kp_1 = 0; kp_1 < 2; ++kp_1) {
             #pragma unroll
             for (int j_3 = 0; j_3 < 4; ++j_3) {
-              *(((float32x4*)projection) + j_3) = __builtin_hcu_mmac_f32_16x16x16_bf16(*(((bfloat16x4_vec*)B_local_1[p]) + ((j_3 * 2) + kp_1)), *(((bfloat16x4_vec*)a) + ((ki_1 * 2) + kp_1)), *((float32x4*)projection + j_3));
+              *(((float32x4*)projection) + j_3) = __builtin_hcu_mmac_f32_16x16x16_bf16(*(((bfloat16x4_vec*)a) + ((ki_1 * 2) + kp_1)), *(((bfloat16x4_vec*)B_local_1[p]) + ((j_3 * 2) + kp_1)), *((float32x4*)projection + j_3));
             }
           }
         }
       }
     }
-    #pragma unroll
-    for (int i_5 = 0; i_5 < 16; ++i_5) {
-      bool pred_2 = (((((((int)threadIdx.x) >> 6) * 16) + ((i_5 & 3) * 4)) + ((((int)threadIdx.x) & 63) >> 4)) < valid);
-      tl::hcu_buffer_store<unsigned short, 1, true>(tl::bit_cast<tl::thread_buffer<unsigned short, 1>>(((bfloat16_t)projection[i_5])), reinterpret_cast<unsigned short*>(Y), (((((((((int)blockIdx.y) * 163840) + ((((int)threadIdx.x) >> 6) * 81920)) + ((i_5 & 3) * 20480)) + (((((int)threadIdx.x) & 63) >> 4) * 5120)) + (((int)blockIdx.x) * 64)) + ((i_5 >> 2) * 16)) + (((int)threadIdx.x) & 15)), pred_2, 1802240);
-    }
+    v41_e11_transposed_store::write<true>(projection, Y, valid);
   } else {
     if (0 < valid) {
       #pragma unroll
@@ -274,7 +296,7 @@ v41_e11_adjacent_w::issue<3, true>(reinterpret_cast<bfloat16_t *>(w_1), W, W_cp_
               for (int kp_2 = 0; kp_2 < 2; ++kp_2) {
                 #pragma unroll
                 for (int j_5 = 0; j_5 < 2; ++j_5) {
-                  *(((float32x4*)projection_1) + j_5) = __builtin_hcu_mmac_f32_16x16x16_bf16(*(((bfloat16x4_vec*)B_local_2[p]) + ((j_5 * 2) + kp_2)), *(((bfloat16x4_vec*)a_1) + ((ki_2 * 2) + kp_2)), *((float32x4*)projection_1 + j_5));
+                  *(((float32x4*)projection_1) + j_5) = __builtin_hcu_mmac_f32_16x16x16_bf16(*(((bfloat16x4_vec*)a_1) + ((ki_2 * 2) + kp_2)), *(((bfloat16x4_vec*)B_local_2[p]) + ((j_5 * 2) + kp_2)), *((float32x4*)projection_1 + j_5));
                 }
               }
             }
@@ -369,17 +391,13 @@ v41_e11_adjacent_w::issue<3, true>(reinterpret_cast<bfloat16_t *>(w), W, W_cp_as
             for (int kp_3 = 0; kp_3 < 2; ++kp_3) {
               #pragma unroll
               for (int j_7 = 0; j_7 < 2; ++j_7) {
-                *(((float32x4*)projection_1) + j_7) = __builtin_hcu_mmac_f32_16x16x16_bf16(*(((bfloat16x4_vec*)B_local_3[p]) + ((j_7 * 2) + kp_3)), *(((bfloat16x4_vec*)a_1) + ((ki_3 * 2) + kp_3)), *((float32x4*)projection_1 + j_7));
+                *(((float32x4*)projection_1) + j_7) = __builtin_hcu_mmac_f32_16x16x16_bf16(*(((bfloat16x4_vec*)a_1) + ((ki_3 * 2) + kp_3)), *(((bfloat16x4_vec*)B_local_3[p]) + ((j_7 * 2) + kp_3)), *((float32x4*)projection_1 + j_7));
               }
             }
           }
         }
       }
-      #pragma unroll
-      for (int i_11 = 0; i_11 < 8; ++i_11) {
-        bool pred_5 = ((((i_11 & 3) * 4) + ((((int)threadIdx.x) & 63) >> 4)) < valid);
-        tl::hcu_buffer_store<unsigned short, 1, true>(tl::bit_cast<tl::thread_buffer<unsigned short, 1>>(((bfloat16_t)projection_1[i_11])), reinterpret_cast<unsigned short*>(Y), (((((((((int)blockIdx.y) * 163840) + ((i_11 & 3) * 20480)) + (((((int)threadIdx.x) & 63) >> 4) * 5120)) + (((int)blockIdx.x) * 64)) + ((((int)threadIdx.x) >> 6) * 32)) + ((i_11 >> 2) * 16)) + (((int)threadIdx.x) & 15)), pred_5, 1802240);
-      }
+      v41_e11_transposed_store::write<false>(projection_1, Y, valid);
     }
   }
 }
