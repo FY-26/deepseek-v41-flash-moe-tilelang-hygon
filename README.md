@@ -103,3 +103,11 @@ python sweep_das_masked_graph.py --cases spec_v41_flash_ep8_cases.json \
   --modes audit/modes.json --pci-bus "$PCI_BUS" --screen-pairs 8 \
   --confirm-pairs 64 --out audit/das-graph-modes.json
 ```
+
+## E11/C32 的稳态 LDS 等待
+
+两种有效行分支的稳态 gate 投影按四条 LDS 向量读为一组，在 gfx936 上依次使用 `lgkmcnt(12)`、`lgkmcnt(8)`、`lgkmcnt(4)` 和 `lgkmcnt(0)`。原始 K-major 权重、FP32 累加顺序、融合 SwiGLU 和 down 沿用原路径。
+
+任务书 mask 下，每卡每模式各做 192 对完整前向配对。第 5、6 张卡的 Eager 分别快 3.61、3.77 μs，Graph replay 分别快 3.61、3.70 μs。轮换和缩短 mask 后，两张卡的数值、padding 与回放检查均通过，完整前向均比上一版快。
+
+两张卡通过了任务书全部 28 档的 BF16 数值和 padding 检查。每卡每档每模式 96 对计时中，Eager 与 Graph 都是 **25/28** 档领先 DAS，其中 contiguous **14/14**、masked **11/14**。E11/C32 的 Graph 回放仍比同轮 DAS 慢 21.16、22.59 μs。 [本版全量结果与机器码校验和](benchmarks/e11-lds-waits-summary.json)

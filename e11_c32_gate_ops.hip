@@ -1,6 +1,7 @@
 // Generated from the measured TileLang-Hygon gfx936 E11/C32 specialization.
 // The TileLang launcher owns the aligned dynamic LDS arena.
-// Measured device-source SHA-256: ad7ce3dd7a2748997a2847396ce934dfa5e8bfa9e84da0f8d00d76ac84f5f1ab
+// Original generated device-source SHA-256: ad7ce3dd7a2748997a2847396ce934dfa5e8bfa9e84da0f8d00d76ac84f5f1ab
+// Only the steady gate projection groups its LDS waits explicitly.
 #include <hip/hip_runtime.h>
 #include <tl_templates/hcu/atomic.h>
 #include <tl_templates/hcu/gemm.h>
@@ -10,6 +11,91 @@
 #include <tl_templates/hcu/threadblock_swizzle.h>
 #include <tl_templates/hcu/debug.h>
 #include <tl_templates/hcu/barrier.h>
+
+
+namespace v41_e11_gate_manual_lgkm {
+
+constexpr int phases = 16;
+using LdsVector = uint32_t __attribute__((ext_vector_type(4)));
+
+template <int Remaining>
+__device__ __forceinline__ void wait_lds() {
+  __builtin_amdgcn_sched_barrier(0);
+  asm volatile("s_waitcnt lgkmcnt(%0)" :: "n"(Remaining) : "memory");
+  __builtin_amdgcn_sched_barrier(0);
+}
+
+template <int Remaining>
+__device__ __forceinline__ void wait_group(LdsVector (&tile)[4]) {
+  __builtin_amdgcn_sched_barrier(0);
+  asm volatile("s_waitcnt lgkmcnt(%[remaining])"
+               : "+v"(tile[0]), "+v"(tile[1]), "+v"(tile[2]), "+v"(tile[3])
+               : [remaining]"n"(Remaining) : "memory");
+  __builtin_amdgcn_sched_barrier(0);
+}
+
+template <int Phase>
+__device__ __forceinline__ void load(LdsVector& result, uint32_t row, uint32_t skew) {
+  // The first 14 vectors cannot wrap in the K512 swizzle. Encode their
+  // phase increments in ds_read_b128 and handle the two wrap cases below.
+  if constexpr (Phase < 14) {
+    const uint32_t address = row + skew * 16u;
+    asm volatile("ds_read_b128 %0, %1 offset:%2" : "=&v"(result) : "v"(address), "n"(Phase * 64) : "memory");
+  } else {
+    const uint32_t address = row + ((Phase * 4u + skew) & 63u) * 16u;
+    asm volatile("ds_read_b128 %0, %1" : "=&v"(result) : "v"(address) : "memory");
+  }
+}
+
+template <int Begin, int Width, int Item = 0>
+__device__ __forceinline__ void load_group(LdsVector (&tile)[Width], uint32_t row, uint32_t skew) {
+  load<Begin + Item>(tile[Item], row, skew);
+  if constexpr (Item + 1 < Width) load_group<Begin, Width, Item + 1>(tile, row, skew);
+}
+
+template <int Begin, int Width>
+__device__ __forceinline__ void compute(
+    float32x4& current, const bfloat16x4_vec* activation, const LdsVector (&tile)[Width]) {
+#pragma unroll
+  for (int item = 0; item < Width; ++item) {
+    const auto* w = reinterpret_cast<const bfloat16x4_vec*>(&tile[item]);
+    const auto* a = activation + 2 * (Begin + item);
+    current = __builtin_hcu_mmac_f32_16x16x16_bf16(w[0], a[0], current);
+    current = __builtin_hcu_mmac_f32_16x16x16_bf16(w[1], a[1], current);
+  }
+}
+
+template <int Group, int Width>
+__device__ __forceinline__ void issue_all(LdsVector (&panels)[phases / Width][Width], uint32_t row, uint32_t skew) {
+  load_group<Group * Width>(panels[Group], row, skew);
+  if constexpr (Group + 1 < phases / Width) issue_all<Group + 1>(panels, row, skew);
+}
+
+template <int Group, int Width>
+__device__ __forceinline__ void consume_all(
+    float32x4& result, const bfloat16x4_vec* activation, LdsVector (&panels)[phases / Width][Width]) {
+  wait_group<phases - (Group + 1) * Width>(panels[Group]);
+  compute<Group * Width>(result, activation, panels[Group]);
+  __builtin_amdgcn_sched_barrier(0);
+  if constexpr (Group + 1 < phases / Width) consume_all<Group + 1>(result, activation, panels);
+}
+
+__device__ __forceinline__ void run(float* projection, const bfloat16_t* activation, void* weights) {
+  constexpr int width = 4;
+  const uint32_t lane = static_cast<uint32_t>(threadIdx.x) & 63u;
+  const uint32_t row = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(weights)) + (lane & 15u) * 1024u;
+  const uint32_t skew = (lane & 3u) * 2u + (lane >> 4u);
+  auto& result = *reinterpret_cast<float32x4*>(projection);
+  const auto* x = reinterpret_cast<const bfloat16x4_vec*>(activation);
+  // A is already in the generated snapshot. Drain its LDS reads before
+  // issuing W so the following partial waits count only these W requests.
+  wait_lds<0>();
+  LdsVector panels[phases / width][width];
+  issue_all<0>(panels, row, skew);
+  consume_all<0>(result, x, panels);
+}
+
+}  // namespace v41_e11_gate_manual_lgkm
 
 __device__ __forceinline__ void v41_e11_c32_gate(int* __restrict__ Counts, float* __restrict__ Route, bfloat16_t* __restrict__ W, bfloat16_t* __restrict__ X, bfloat16_t* __restrict__ Y, void* buf_dyn_shmem) {
   const int32x4_t X_cp_async_resource = tl::make_wave_buffer_resource(reinterpret_cast<const void *>(X), 0xfffffffcu);
@@ -98,15 +184,7 @@ tl::cp_async_gs_conditional<16>(reinterpret_cast<void *>(reinterpret_cast<uintpt
       tl::cp_async_commit();
       tl::cp_async_wait<2>();
       __syncthreads();
-      {
-        bfloat16_t B_local[8];
-        for (int ki = 0; ki < 16; ++ki) {
-          *(uint4*)(B_local + 0) = *(uint4*)(((bfloat16_t*)w_1) + (((((int)threadIdx.x) & 15) * 512) + (((((ki * 4) + ((((int)threadIdx.x) & 3) * 2)) + ((((int)threadIdx.x) & 63) >> 4)) & 63) * 8)));
-          for (int kp = 0; kp < 2; ++kp) {
-            *(((float32x4*)projection) + 0) = __builtin_hcu_mmac_f32_16x16x16_bf16(*(((bfloat16x4_vec*)B_local) + kp), *(((bfloat16x4_vec*)a_reused) + ((ki * 2) + kp)), *((float32x4*)projection + 0));
-          }
-        }
-      }
+      v41_e11_gate_manual_lgkm::run(projection, a_reused, w_1);
       __syncthreads();
       #pragma unroll
       for (int i_5 = 0; i_5 < 8; ++i_5) {
@@ -309,15 +387,7 @@ tl::cp_async_gs_conditional<16>(reinterpret_cast<void *>(reinterpret_cast<uintpt
         tl::cp_async_commit();
         tl::cp_async_wait<2>();
         __syncthreads();
-        {
-          bfloat16_t B_local_4[8];
-          for (int ki_4 = 0; ki_4 < 16; ++ki_4) {
-            *(uint4*)(B_local_4 + 0) = *(uint4*)(((bfloat16_t*)w) + (((((int)threadIdx.x) & 15) * 512) + (((((ki_4 * 4) + ((((int)threadIdx.x) & 3) * 2)) + ((((int)threadIdx.x) & 63) >> 4)) & 63) * 8)));
-            for (int kp_4 = 0; kp_4 < 2; ++kp_4) {
-              *(((float32x4*)projection_1) + 0) = __builtin_hcu_mmac_f32_16x16x16_bf16(*(((bfloat16x4_vec*)B_local_4) + kp_4), *(((bfloat16x4_vec*)a_reused_1) + ((ki_4 * 2) + kp_4)), *((float32x4*)projection_1 + 0));
-            }
-          }
-        }
+        v41_e11_gate_manual_lgkm::run(projection_1, a_reused_1, w);
         __syncthreads();
         #pragma unroll
         for (int i_14 = 0; i_14 < 8; ++i_14) {
