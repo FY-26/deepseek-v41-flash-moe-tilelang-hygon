@@ -58,6 +58,7 @@ class Tile:
     contiguous_decode_gemv: bool = False
     masked_gate_e15_pipeline: bool = False
     masked_e11_pipeline: bool = False
+    masked_e8_gate_pipeline: bool = False
 
 
 MASKED_DOWN_256_GENERIC = Tile(
@@ -130,7 +131,7 @@ MASKED_C16_E6_TILES = (
     replace(MASKED_DOWN_ADAPTIVE[16], k_order=4, transpose_adaptive_down=True),
 )
 MASKED_C32_E8_TILES = (
-    replace(MASKED_GATE_C32_WIDE_K, gate_ilp=True, gate_expert_stride=3),
+    replace(MASKED_GATE_C32_WIDE_K, gate_ilp=True, gate_expert_stride=3, masked_e8_gate_pipeline=True),
     replace(MASKED_DOWN_C32_N32, k_order=1, adaptive_down_ilp=True,
             transpose_adaptive_down=True),
 )
@@ -231,6 +232,12 @@ def recommended_tiles(
 @lru_cache(maxsize=64)
 def _compile(masked: bool, gate_up: bool, tile: Tile, groups: int = LOCAL_EXPERTS,
              capacity: int | None = None):
+    if tile.masked_e8_gate_pipeline:
+        if masked and gate_up and groups == 8 and capacity in (None, 32) and tile == MASKED_C32_E8_TILES[0]:
+            from masked_e11_tilelang import compile_masked_e8_gate
+
+            return compile_masked_e8_gate()
+        tile = replace(tile, masked_e8_gate_pipeline=False)
     if tile.masked_e11_pipeline:
         if masked and groups == 11 and capacity == 32 and tile == MASKED_C32_E11_TILES[int(not gate_up)]:
             from masked_e11_tilelang import compile_masked_e11
@@ -619,8 +626,8 @@ def gate_up(x, weights, metadata, routing_weights, *, layout, out=None, tile=Non
     )
     if x.shape[1]:
         tile = tile or recommended_tiles(layout, x.shape[1], expert_groups=weights.shape[0])[0]
-        if tile.masked_e11_pipeline and not _supports_wave_down(x.device):
-            tile = replace(tile, masked_e11_pipeline=False)
+        if (tile.masked_e11_pipeline or tile.masked_e8_gate_pipeline) and not _supports_wave_down(x.device):
+            tile = replace(tile, masked_e11_pipeline=False, masked_e8_gate_pipeline=False)
         if tile.masked_gate_e15_pipeline:
             if layout != "masked" or x.shape[1] != 64 or weights.shape[0] != 15:
                 raise ValueError("The E15 gate pipeline requires masked inputs with 15 experts and capacity 64.")

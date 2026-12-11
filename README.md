@@ -111,3 +111,11 @@ python sweep_das_masked_graph.py --cases spec_v41_flash_ep8_cases.json \
 任务书 mask 下，每卡每模式各做 192 对完整前向配对。第 5、6 张卡的 Eager 分别快 3.61、3.77 μs，Graph replay 分别快 3.61、3.70 μs。轮换和缩短 mask 后，两张卡的数值、padding 与回放检查均通过，完整前向均比上一版快。
 
 两张卡通过了任务书全部 28 档的 BF16 数值和 padding 检查。每卡每档每模式 96 对计时中，Eager 与 Graph 都是 **25/28** 档领先 DAS，其中 contiguous **14/14**、masked **11/14**。E11/C32 的 Graph 回放仍比同轮 DAS 慢 21.16、22.59 μs。 [本版全量结果与机器码校验和](benchmarks/e11-lds-waits-summary.json)
+
+## E8/C32 与 E11/C32 的 LDS 发布屏障复用
+
+两个 masked gate 在 K512 稳态段使用四次工作组屏障。当前阶段的发布屏障也确认前一段的 LDS 读取已经结束，再发射下一块 A 或 gate 权重搬运。两阶段计算继续直接读取原始 K-major 权重。
+
+发布入口每卡每模式各做 192 对正常前向。第 5、6 张卡的 E8/C32 Eager 分别比上一版快 1.20、0.98 μs，Graph 分别快 1.29、1.07 μs。E11/C32 的 Eager 分别快 3.41、3.93 μs，Graph 分别快 3.54、3.74 μs。两张卡均通过 BF16、padding 和变更 mask 后的回放验证。
+
+两卡均通过 28 档全量数值与 padding 回归。每卡每档各做 96 对计时，Eager 和 Graph 都有 25/28 档领先 DAS。E8/C32 在 Graph 中仍慢 28.61、28.53 μs，E11/C32 慢 16.16、18.75 μs。 [全量回归与实际发布入口复测](benchmarks/c32-publication-reuse-summary.json)

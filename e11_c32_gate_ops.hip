@@ -2,6 +2,7 @@
 // The TileLang launcher owns the aligned dynamic LDS arena.
 // Original generated device-source SHA-256: ad7ce3dd7a2748997a2847396ce934dfa5e8bfa9e84da0f8d00d76ac84f5f1ab
 // Only the steady gate projection groups its LDS waits explicitly.
+// Publication also retires the preceding LDS readers in steady A/G stages.
 #include <hip/hip_runtime.h>
 #include <tl_templates/hcu/atomic.h>
 #include <tl_templates/hcu/gemm.h>
@@ -140,6 +141,7 @@ __device__ __forceinline__ void v41_e11_c32_gate(int* __restrict__ Counts, float
       for (int i_3 = 0; i_3 < 16; ++i_3) {
         *(uint4*)(a_reused + (i_3 * 8)) = *(uint4*)(((bfloat16_t*)a_1) + ((((((int)threadIdx.x) >> 6) * 8192) + ((((int)threadIdx.x) & 15) * 512)) + (((((i_3 * 4) + ((((int)threadIdx.x) & 3) * 2)) + ((((int)threadIdx.x) & 63) >> 4)) & 63) * 8)));
       }
+      tl::cp_async_wait<1>();
       __syncthreads();
       #pragma unroll
       for (int i_4 = 0; i_4 < 16; ++i_4) {
@@ -182,9 +184,8 @@ __device__ __forceinline__ void v41_e11_c32_gate(int* __restrict__ Counts, float
 tl::cp_async_gs_conditional<16>(reinterpret_cast<void *>(reinterpret_cast<uintptr_t>((&(((bfloat16_t*)a_1)[((i_4 * 1024) + (((int)threadIdx.x) * 8))]))) | static_cast<uint64_t>(((((((i_4 * 2) + (((int)threadIdx.x) >> 6))) & 3) * 2)) << 16)), (&(X[(((((((((int64_t)((int)blockIdx.y)) * (int64_t)3) % (int64_t)11) * (int64_t)163840) + (((int64_t)i_4) * (int64_t)10240)) + ((((int64_t)((int)threadIdx.x)) >> (int64_t)6) * (int64_t)5120)) + (condval * (int64_t)512)) + ((((int64_t)((int)threadIdx.x)) & (int64_t)63) * (int64_t)8))])), X_cp_async_resource, ((((((((((int64_t)((int)blockIdx.y)) * (int64_t)3) % (int64_t)11) * (int64_t)163840) + (((int64_t)i_4) * (int64_t)10240)) + ((((int64_t)((int)threadIdx.x)) >> (int64_t)6) * (int64_t)5120)) + (condval_1 * (int64_t)512)) + ((((int64_t)((int)threadIdx.x)) & (int64_t)63) * (int64_t)8))) * sizeof(unsigned short), (((((condval_2 < 10) && (0 <= condval_3)) && (condval_4 < 10)) && (0 <= condval_5))) && (i_4 * 2 + (((int)threadIdx.x) >> 6) < valid));
       }
       tl::cp_async_commit();
-      tl::cp_async_wait<2>();
-      __syncthreads();
       v41_e11_gate_manual_lgkm::run(projection, a_reused, w_1);
+      tl::cp_async_wait<1>();
       __syncthreads();
       #pragma unroll
       for (int i_5 = 0; i_5 < 8; ++i_5) {
@@ -227,8 +228,6 @@ tl::cp_async_gs_conditional<16>(reinterpret_cast<void *>(reinterpret_cast<uintpt
 tl::cp_async_gs_conditional<16>(reinterpret_cast<void *>(reinterpret_cast<uintptr_t>((&(((bfloat16_t*)w_1)[((i_5 * 1024) + (((int)threadIdx.x) * 8))]))) | static_cast<uint64_t>(((((((i_5 * 2) + (((int)threadIdx.x) >> 6))) & 3) * 2)) << 16)), (&(W[((((((((((int64_t)((int)blockIdx.y)) * (int64_t)3) % (int64_t)11) * (int64_t)23592960) + (((int64_t)((int)blockIdx.x)) * (int64_t)81920)) + (((int64_t)i_5) * (int64_t)10240)) + ((((int64_t)((int)threadIdx.x)) >> (int64_t)6) * (int64_t)5120)) + (condval_6 * (int64_t)512)) + ((((int64_t)((int)threadIdx.x)) & (int64_t)63) * (int64_t)8))])), W_cp_async_resource, (((((((((((int64_t)((int)blockIdx.y)) * (int64_t)3) % (int64_t)11) * (int64_t)23592960) + (((int64_t)((int)blockIdx.x)) * (int64_t)81920)) + (((int64_t)i_5) * (int64_t)10240)) + ((((int64_t)((int)threadIdx.x)) >> (int64_t)6) * (int64_t)5120)) + (condval_7 * (int64_t)512)) + ((((int64_t)((int)threadIdx.x)) & (int64_t)63) * (int64_t)8))) * sizeof(unsigned short), ((((condval_8 < 10) && (0 <= condval_9)) && (condval_10 < 10)) && (0 <= condval_11)));
       }
       tl::cp_async_commit();
-      tl::cp_async_wait<2>();
-      __syncthreads();
       {
         bfloat16_t B_local_1[8];
         for (int ki_1 = 0; ki_1 < 16; ++ki_1) {
@@ -343,6 +342,7 @@ tl::cp_async_gs_conditional<16>(reinterpret_cast<void *>(reinterpret_cast<uintpt
         for (int i_12 = 0; i_12 < 16; ++i_12) {
           *(uint4*)(a_reused_1 + (i_12 * 8)) = *(uint4*)(((bfloat16_t*)a) + (((((int)threadIdx.x) & 15) * 512) + (((((i_12 * 4) + ((((int)threadIdx.x) & 3) * 2)) + ((((int)threadIdx.x) & 63) >> 4)) & 63) * 8)));
         }
+        tl::cp_async_wait<1>();
         __syncthreads();
         #pragma unroll
         for (int i_13 = 0; i_13 < 8; ++i_13) {
@@ -385,9 +385,8 @@ tl::cp_async_gs_conditional<16>(reinterpret_cast<void *>(reinterpret_cast<uintpt
 tl::cp_async_gs_conditional<16>(reinterpret_cast<void *>(reinterpret_cast<uintptr_t>((&(((bfloat16_t*)a)[((i_13 * 1024) + (((int)threadIdx.x) * 8))]))) | static_cast<uint64_t>(((((((i_13 * 2) + (((int)threadIdx.x) >> 6))) & 3) * 2)) << 16)), (&(X[(((((((((int64_t)((int)blockIdx.y)) * (int64_t)3) % (int64_t)11) * (int64_t)163840) + (((int64_t)i_13) * (int64_t)10240)) + ((((int64_t)((int)threadIdx.x)) >> (int64_t)6) * (int64_t)5120)) + (condval_18 * (int64_t)512)) + ((((int64_t)((int)threadIdx.x)) & (int64_t)63) * (int64_t)8))])), X_cp_async_resource, ((((((((((int64_t)((int)blockIdx.y)) * (int64_t)3) % (int64_t)11) * (int64_t)163840) + (((int64_t)i_13) * (int64_t)10240)) + ((((int64_t)((int)threadIdx.x)) >> (int64_t)6) * (int64_t)5120)) + (condval_19 * (int64_t)512)) + ((((int64_t)((int)threadIdx.x)) & (int64_t)63) * (int64_t)8))) * sizeof(unsigned short), (((((condval_20 < 10) && (0 <= condval_21)) && (condval_22 < 10)) && (0 <= condval_23))) && (i_13 * 2 + (((int)threadIdx.x) >> 6) < valid));
         }
         tl::cp_async_commit();
-        tl::cp_async_wait<2>();
-        __syncthreads();
         v41_e11_gate_manual_lgkm::run(projection_1, a_reused_1, w);
+        tl::cp_async_wait<1>();
         __syncthreads();
         #pragma unroll
         for (int i_14 = 0; i_14 < 8; ++i_14) {
@@ -430,8 +429,6 @@ tl::cp_async_gs_conditional<16>(reinterpret_cast<void *>(reinterpret_cast<uintpt
 tl::cp_async_gs_conditional<16>(reinterpret_cast<void *>(reinterpret_cast<uintptr_t>((&(((bfloat16_t*)w)[((i_14 * 1024) + (((int)threadIdx.x) * 8))]))) | static_cast<uint64_t>(((((((i_14 * 2) + (((int)threadIdx.x) >> 6))) & 3) * 2)) << 16)), (&(W[((((((((((int64_t)((int)blockIdx.y)) * (int64_t)3) % (int64_t)11) * (int64_t)23592960) + (((int64_t)((int)blockIdx.x)) * (int64_t)81920)) + (((int64_t)i_14) * (int64_t)10240)) + ((((int64_t)((int)threadIdx.x)) >> (int64_t)6) * (int64_t)5120)) + (condval_24 * (int64_t)512)) + ((((int64_t)((int)threadIdx.x)) & (int64_t)63) * (int64_t)8))])), W_cp_async_resource, (((((((((((int64_t)((int)blockIdx.y)) * (int64_t)3) % (int64_t)11) * (int64_t)23592960) + (((int64_t)((int)blockIdx.x)) * (int64_t)81920)) + (((int64_t)i_14) * (int64_t)10240)) + ((((int64_t)((int)threadIdx.x)) >> (int64_t)6) * (int64_t)5120)) + (condval_25 * (int64_t)512)) + ((((int64_t)((int)threadIdx.x)) & (int64_t)63) * (int64_t)8))) * sizeof(unsigned short), ((((condval_26 < 10) && (0 <= condval_27)) && (condval_28 < 10)) && (0 <= condval_29)));
         }
         tl::cp_async_commit();
-        tl::cp_async_wait<2>();
-        __syncthreads();
         {
           bfloat16_t B_local_5[8];
           for (int ki_5 = 0; ki_5 < 16; ++ki_5) {

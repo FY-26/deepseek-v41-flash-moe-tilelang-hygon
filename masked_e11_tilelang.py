@@ -1,4 +1,4 @@
-"""Launch the verified gfx936 masked E11/C32 gate and down stages."""
+"""Launch verified gfx936 masked C32 stages."""
 
 from functools import lru_cache
 from pathlib import Path
@@ -9,17 +9,25 @@ import tilelang.language as T
 from moe import GFX936_MAX_ILP_FLAG, HIDDEN, INTERMEDIATE
 
 
-@lru_cache(maxsize=2)
 def compile_masked_e11(gate_up):
-    groups, capacity = 11, 32
+    return _compile_masked_c32_native(11, gate_up)
+
+
+def compile_masked_e8_gate():
+    return _compile_masked_c32_native(8, True)
+
+
+@lru_cache(maxsize=3)
+def _compile_masked_c32_native(groups, gate_up):
+    capacity = 32
     columns = INTERMEDIATE if gate_up else HIDDEN
     reduction = HIDDEN if gate_up else INTERMEDIATE
     weight_columns = 2 * columns if gate_up else columns
     tile_n = 16 if gate_up else 64
     shared_elements = 32768 if gate_up else 16384
     stage = "gate" if gate_up else "down"
-    entry = f"v41_e11_c32_{stage}"
-    source = Path(__file__).with_name(f"e11_c32_{stage}_ops.hip").read_text(encoding="utf-8")
+    entry = f"v41_e{groups}_c32_{stage}"
+    source = Path(__file__).with_name(f"e{groups}_c32_{stage}_ops.hip").read_text(encoding="utf-8")
 
     @tilelang.jit(
         target="auto",
