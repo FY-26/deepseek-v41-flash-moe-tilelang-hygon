@@ -84,6 +84,12 @@ gfx936 的 masked E11/C32 通过 TileLang 启动两段 HIP 设备代码。Gate/u
 
 第 5、6 张卡各完成任务书 28 档的直接调用和 graph replay 配对回归，每档每种模式计时 96 对。全量结果在两卡两种模式上均为 **25/28**，其中 contiguous **14/14**，masked **11/14**。所有用例通过数值和 padding 检查。未超过 DAS 的用例仍是 masked E6/C16、E8/C32 和 E11/C32。 [本轮逐档结果](benchmarks/e11-forward-summary.json)
 
+## DAS Eager 基线复核
+
+2026-12-11 在第 5、6 张卡用发布内核对任务书的 14 档 masked 用例补测 Eager。DAS `3910d3a` 和 `9091fc0` 的合法 gate/down 组合分别为 25 种和 16 种。每个候选做 8 对筛选，最快候选用 64 对与原组合确认，再与 TileLang 完整 `forward` 做 64 对比较。DAS 权重准备在计时外，TileLang 直接读取原始 K-major 权重。
+
+两张卡对 `3910d3a` 均领先 11/14 档，对 `9091fc0` 均领先 12/14 档。要求同时快于两版时，两卡均为 **11/14**，落后的仍是 masked E6/C16、E8/C32 和 E11/C32。第 5 张卡的 E8/C32 在 `9091fc0` 上更快，其余两档和第 6 张卡的三个残余用例在 `3910d3a` 上更快，基线按逐卡逐档实测选择。 [Eager 逐档复核](benchmarks/das-eager-sweep-summary.json)
+
 ## DAS Graph 基线复核
 
 2026-12-11 在同两张卡上复测了两版公开 DAS 的 14 档 masked Graph。每档在 `3910d3a` 和 `9091fc0` 分别评估 25 和 16 种通过检查的 gate/down 组合，每个候选先做 8 对筛选，再用 64 对计时与原组合确认。按每卡每档选两版实测中更强的基线后，两卡仍各有 **11/14** 档 masked 达标。两版 contiguous Graph 使用相同的 gfx936 代码对象，计入其 **14/14** 后，两卡各为 **25/28**。 [逐档模式与结果](benchmarks/das-graph-sweep-summary.json)

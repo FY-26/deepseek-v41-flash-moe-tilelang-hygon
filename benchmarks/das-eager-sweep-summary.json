@@ -1,0 +1,919 @@
+{
+  "date": "2026-12-11",
+  "tilelang_revision": "75c64255e792b48ca689cdb7df4f37591ee8839d",
+  "timing": "Full fused gate, SwiGLU and down through the normal forward entry, paired Eager GPU events",
+  "masked_cases": 14,
+  "masked_screen_pairs": 8,
+  "masked_confirmation_pairs": 64,
+  "revisions": {
+    "3910d3a": {
+      "commit": "3910d3a89dcde925639e9997cb930370f00d2066",
+      "module_sha256": "b7b2209a841436b9cf6e3e9e71bc977076133d9cc8d241e504079e4493f33914"
+    },
+    "9091fc0": {
+      "commit": "9091fc002fe00484b0a4fbd1a2c2dfe4ac12ab13",
+      "module_sha256": "ea6da2d7a8cde938e7035b0a5ce18559abd45e4e9b1239686e8a9051891be5e4"
+    }
+  },
+  "cards": {
+    "5": {
+      "pci_bus": "85:00.0",
+      "cases": {
+        "spec_masked_e1_c8": {
+          "3910d3a": {
+            "gate_down": [
+              "hipc1000",
+              "hipc1000"
+            ],
+            "initial_gate_down": [
+              "hipc1000",
+              "hipc1000"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 71.9735,
+            "das_us": 84.5465,
+            "paired_das_minus_tilelang_us": 12.4465
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2002",
+              "packed2002"
+            ],
+            "initial_gate_down": [
+              "packed2002",
+              "packed2002"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 74.54,
+            "das_us": 177.113,
+            "paired_das_minus_tilelang_us": 101.5595
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e3_c16": {
+          "3910d3a": {
+            "gate_down": [
+              "hipc1000",
+              "hipc1000"
+            ],
+            "initial_gate_down": [
+              "hipc1000",
+              "hipc1000"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 188.6735,
+            "das_us": 200.92,
+            "paired_das_minus_tilelang_us": 12.2925
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2002",
+              "packed2002"
+            ],
+            "initial_gate_down": [
+              "packed2002",
+              "packed2002"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 187.706,
+            "das_us": 209.9265,
+            "paired_das_minus_tilelang_us": 22.0535
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e6_c16": {
+          "3910d3a": {
+            "gate_down": [
+              "packed2000",
+              "packed2000"
+            ],
+            "initial_gate_down": [
+              "packed2000",
+              "packed2000"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 297.653,
+            "das_us": 286.906,
+            "paired_das_minus_tilelang_us": -11.0135
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2000",
+              "packed2001"
+            ],
+            "initial_gate_down": [
+              "packed2000",
+              "packed2001"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 296.4865,
+            "das_us": 287.093,
+            "paired_das_minus_tilelang_us": -9.373
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e8_c32": {
+          "3910d3a": {
+            "gate_down": [
+              "packed2000",
+              "packed2001"
+            ],
+            "initial_gate_down": [
+              "packed2001",
+              "packed2001"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 423.173,
+            "das_us": 394.1265,
+            "paired_das_minus_tilelang_us": -29.24
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2000",
+              "packed2000"
+            ],
+            "initial_gate_down": [
+              "packed2001",
+              "packed2001"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 422.853,
+            "das_us": 393.4065,
+            "paired_das_minus_tilelang_us": -29.773
+          },
+          "fastest_das_revision": "9091fc0"
+        },
+        "spec_masked_e11_c32": {
+          "3910d3a": {
+            "gate_down": [
+              "hipc1000",
+              "hipc1000"
+            ],
+            "initial_gate_down": [
+              "hipc1000",
+              "hipc1000"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 597.493,
+            "das_us": 573.9,
+            "paired_das_minus_tilelang_us": -23.88
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2001",
+              "packed_default"
+            ],
+            "initial_gate_down": [
+              "packed2001",
+              "packed_default"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 596.6795,
+            "das_us": 679.686,
+            "paired_das_minus_tilelang_us": 83.32
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e15_c64": {
+          "3910d3a": {
+            "gate_down": [
+              "packed2002",
+              "packed2000"
+            ],
+            "initial_gate_down": [
+              "packed2002",
+              "packed2000"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 850.846,
+            "das_us": 860.153,
+            "paired_das_minus_tilelang_us": 9.0735
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2002",
+              "packed2000"
+            ],
+            "initial_gate_down": [
+              "packed2002",
+              "packed2000"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 849.9925,
+            "das_us": 859.8325,
+            "paired_das_minus_tilelang_us": 8.987
+          },
+          "fastest_das_revision": "9091fc0"
+        },
+        "spec_masked_e19_c64": {
+          "3910d3a": {
+            "gate_down": [
+              "packed2001",
+              "packed2001"
+            ],
+            "initial_gate_down": [
+              "packed2001",
+              "packed2001"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 1109.6725,
+            "das_us": 1112.1525,
+            "paired_das_minus_tilelang_us": 2.727
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2000",
+              "packed2000"
+            ],
+            "initial_gate_down": [
+              "packed2000",
+              "packed2000"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 1109.1595,
+            "das_us": 1112.673,
+            "paired_das_minus_tilelang_us": 3.8135
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e26_c96": {
+          "3910d3a": {
+            "gate_down": [
+              "packed2001",
+              "packed2001"
+            ],
+            "initial_gate_down": [
+              "packed2001",
+              "packed2001"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 2057.092,
+            "das_us": 2084.792,
+            "paired_das_minus_tilelang_us": 27.48
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2001",
+              "packed2001"
+            ],
+            "initial_gate_down": [
+              "packed2001",
+              "packed2001"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 2057.152,
+            "das_us": 2083.839,
+            "paired_das_minus_tilelang_us": 26.98
+          },
+          "fastest_das_revision": "9091fc0"
+        },
+        "spec_masked_e31_c128": {
+          "3910d3a": {
+            "gate_down": [
+              "packed2000",
+              "packed2000"
+            ],
+            "initial_gate_down": [
+              "packed2000",
+              "packed2002"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 2322.0725,
+            "das_us": 2443.365,
+            "paired_das_minus_tilelang_us": 120.8795
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2002",
+              "packed2000"
+            ],
+            "initial_gate_down": [
+              "packed2002",
+              "packed2000"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 2322.092,
+            "das_us": 2446.9585,
+            "paired_das_minus_tilelang_us": 124.7465
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e37_c192": {
+          "3910d3a": {
+            "gate_down": [
+              "asm1000",
+              "asm1000"
+            ],
+            "initial_gate_down": [
+              "asm1000",
+              "asm1000"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 3232.752,
+            "das_us": 3302.4115,
+            "paired_das_minus_tilelang_us": 70.1465
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2002",
+              "packed2002"
+            ],
+            "initial_gate_down": [
+              "packed2002",
+              "packed2002"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 3231.465,
+            "das_us": 3751.1515,
+            "paired_das_minus_tilelang_us": 518.7465
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e42_c256": {
+          "3910d3a": {
+            "gate_down": [
+              "asm1000",
+              "asm1000"
+            ],
+            "initial_gate_down": [
+              "asm1000",
+              "asm1000"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 3650.025,
+            "das_us": 3813.8385,
+            "paired_das_minus_tilelang_us": 164.213
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2000",
+              "packed2000"
+            ],
+            "initial_gate_down": [
+              "packed2000",
+              "packed2000"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 3651.4385,
+            "das_us": 5308.544,
+            "paired_das_minus_tilelang_us": 1657.9795
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e46_c128": {
+          "3910d3a": {
+            "gate_down": [
+              "packed2002",
+              "asm1000"
+            ],
+            "initial_gate_down": [
+              "packed2002",
+              "asm1000"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 3422.7585,
+            "das_us": 3633.932,
+            "paired_das_minus_tilelang_us": 210.14
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2000",
+              "packed2000"
+            ],
+            "initial_gate_down": [
+              "packed_default",
+              "packed2002"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 3423.592,
+            "das_us": 3683.3315,
+            "paired_das_minus_tilelang_us": 260.7725
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e47_c192": {
+          "3910d3a": {
+            "gate_down": [
+              "asm1000",
+              "asm1000"
+            ],
+            "initial_gate_down": [
+              "asm1000",
+              "asm1000"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 3828.505,
+            "das_us": 3957.812,
+            "paired_das_minus_tilelang_us": 129.4
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2000",
+              "packed2002"
+            ],
+            "initial_gate_down": [
+              "packed2000",
+              "packed2002"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 3831.545,
+            "das_us": 4998.545,
+            "paired_das_minus_tilelang_us": 1166.673
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e48_c256": {
+          "3910d3a": {
+            "gate_down": [
+              "asm1000",
+              "asm1000"
+            ],
+            "initial_gate_down": [
+              "asm1000",
+              "asm1000"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 4044.392,
+            "das_us": 4161.699,
+            "paired_das_minus_tilelang_us": 116.78
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2002",
+              "packed2000"
+            ],
+            "initial_gate_down": [
+              "packed2002",
+              "packed2000"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 4045.012,
+            "das_us": 6283.2245,
+            "paired_das_minus_tilelang_us": 2239.059
+          },
+          "fastest_das_revision": "3910d3a"
+        }
+      },
+      "wins_by_revision": {
+        "3910d3a": 11,
+        "9091fc0": 12
+      },
+      "wins_against_both": 11,
+      "remaining_masked_cases": [
+        "spec_masked_e11_c32",
+        "spec_masked_e6_c16",
+        "spec_masked_e8_c32"
+      ]
+    },
+    "6": {
+      "pci_bus": "b5:00.0",
+      "cases": {
+        "spec_masked_e1_c8": {
+          "3910d3a": {
+            "gate_down": [
+              "hipc1000",
+              "hipc1000"
+            ],
+            "initial_gate_down": [
+              "hipc1000",
+              "hipc1000"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 72.2535,
+            "das_us": 85.8065,
+            "paired_das_minus_tilelang_us": 13.48
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2002",
+              "packed2002"
+            ],
+            "initial_gate_down": [
+              "packed2002",
+              "packed2002"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 78.7865,
+            "das_us": 177.573,
+            "paired_das_minus_tilelang_us": 97.933
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e3_c16": {
+          "3910d3a": {
+            "gate_down": [
+              "hipc1000",
+              "hipc1000"
+            ],
+            "initial_gate_down": [
+              "hipc1000",
+              "hipc1000"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 185.3,
+            "das_us": 200.3535,
+            "paired_das_minus_tilelang_us": 14.8005
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2000",
+              "packed2002"
+            ],
+            "initial_gate_down": [
+              "packed2002",
+              "packed2002"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 188.64,
+            "das_us": 209.72,
+            "paired_das_minus_tilelang_us": 20.82
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e6_c16": {
+          "3910d3a": {
+            "gate_down": [
+              "packed2001",
+              "packed2000"
+            ],
+            "initial_gate_down": [
+              "packed2000",
+              "packed2001"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 295.8865,
+            "das_us": 287.193,
+            "paired_das_minus_tilelang_us": -9.127
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2001",
+              "packed_default"
+            ],
+            "initial_gate_down": [
+              "packed2001",
+              "packed_default"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 297.02,
+            "das_us": 287.826,
+            "paired_das_minus_tilelang_us": -9.4135
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e8_c32": {
+          "3910d3a": {
+            "gate_down": [
+              "packed2000",
+              "packed2001"
+            ],
+            "initial_gate_down": [
+              "packed2000",
+              "packed2001"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 420.453,
+            "das_us": 399.933,
+            "paired_das_minus_tilelang_us": -20.433
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2001",
+              "packed_default"
+            ],
+            "initial_gate_down": [
+              "packed2001",
+              "packed2000"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 418.593,
+            "das_us": 403.373,
+            "paired_das_minus_tilelang_us": -15.72
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e11_c32": {
+          "3910d3a": {
+            "gate_down": [
+              "hipc1000",
+              "hipc1000"
+            ],
+            "initial_gate_down": [
+              "hipc1000",
+              "hipc1000"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 596.286,
+            "das_us": 572.7195,
+            "paired_das_minus_tilelang_us": -22.82
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2001",
+              "packed_default"
+            ],
+            "initial_gate_down": [
+              "packed2001",
+              "packed_default"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 595.9995,
+            "das_us": 688.9395,
+            "paired_das_minus_tilelang_us": 92.7
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e15_c64": {
+          "3910d3a": {
+            "gate_down": [
+              "packed2002",
+              "packed2000"
+            ],
+            "initial_gate_down": [
+              "packed2002",
+              "packed2000"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 835.4525,
+            "das_us": 858.359,
+            "paired_das_minus_tilelang_us": 22.7465
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2002",
+              "packed2001"
+            ],
+            "initial_gate_down": [
+              "packed2002",
+              "packed2001"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 843.2395,
+            "das_us": 872.4995,
+            "paired_das_minus_tilelang_us": 28.714
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e19_c64": {
+          "3910d3a": {
+            "gate_down": [
+              "packed2000",
+              "packed2000"
+            ],
+            "initial_gate_down": [
+              "packed2000",
+              "packed2000"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 1103.5725,
+            "das_us": 1123.239,
+            "paired_das_minus_tilelang_us": 19.4265
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2000",
+              "packed2001"
+            ],
+            "initial_gate_down": [
+              "packed2001",
+              "packed2000"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 1099.7655,
+            "das_us": 1131.2925,
+            "paired_das_minus_tilelang_us": 31.293
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e26_c96": {
+          "3910d3a": {
+            "gate_down": [
+              "asm1000",
+              "packed2001"
+            ],
+            "initial_gate_down": [
+              "packed2001",
+              "packed2001"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 1965.592,
+            "das_us": 2033.005,
+            "paired_das_minus_tilelang_us": 66.88
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2001",
+              "packed2001"
+            ],
+            "initial_gate_down": [
+              "packed2001",
+              "packed2001"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 1960.905,
+            "das_us": 2076.645,
+            "paired_das_minus_tilelang_us": 115.64
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e31_c128": {
+          "3910d3a": {
+            "gate_down": [
+              "packed2002",
+              "packed2000"
+            ],
+            "initial_gate_down": [
+              "packed2002",
+              "packed2000"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 2290.9185,
+            "das_us": 2426.6915,
+            "paired_das_minus_tilelang_us": 136.4935
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2002",
+              "packed_default"
+            ],
+            "initial_gate_down": [
+              "packed2002",
+              "packed_default"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 2315.205,
+            "das_us": 2402.9785,
+            "paired_das_minus_tilelang_us": 87.493
+          },
+          "fastest_das_revision": "9091fc0"
+        },
+        "spec_masked_e37_c192": {
+          "3910d3a": {
+            "gate_down": [
+              "asm1000",
+              "asm1000"
+            ],
+            "initial_gate_down": [
+              "asm1000",
+              "asm1000"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 3149.744,
+            "das_us": 3226.6575,
+            "paired_das_minus_tilelang_us": 76.527
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2002",
+              "packed2002"
+            ],
+            "initial_gate_down": [
+              "packed2000",
+              "packed2002"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 3141.0915,
+            "das_us": 3704.7775,
+            "paired_das_minus_tilelang_us": 562.6795
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e42_c256": {
+          "3910d3a": {
+            "gate_down": [
+              "asm1000",
+              "asm1000"
+            ],
+            "initial_gate_down": [
+              "asm1000",
+              "asm1000"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 3537.7775,
+            "das_us": 3717.564,
+            "paired_das_minus_tilelang_us": 179.5735
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2000",
+              "packed2002"
+            ],
+            "initial_gate_down": [
+              "packed2000",
+              "packed2002"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 3551.831,
+            "das_us": 5209.583,
+            "paired_das_minus_tilelang_us": 1657.159
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e46_c128": {
+          "3910d3a": {
+            "gate_down": [
+              "packed2000",
+              "asm1000"
+            ],
+            "initial_gate_down": [
+              "packed2000",
+              "asm1000"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 3426.951,
+            "das_us": 3708.0175,
+            "paired_das_minus_tilelang_us": 278.953
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2002",
+              "packed2000"
+            ],
+            "initial_gate_down": [
+              "packed2002",
+              "packed2000"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 3391.371,
+            "das_us": 3720.191,
+            "paired_das_minus_tilelang_us": 328.2795
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e47_c192": {
+          "3910d3a": {
+            "gate_down": [
+              "asm1000",
+              "asm1000"
+            ],
+            "initial_gate_down": [
+              "asm1000",
+              "asm1000"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 3963.5105,
+            "das_us": 4107.2105,
+            "paired_das_minus_tilelang_us": 143.8465
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2000",
+              "packed2002"
+            ],
+            "initial_gate_down": [
+              "packed2000",
+              "packed2002"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 3937.218,
+            "das_us": 4995.5765,
+            "paired_das_minus_tilelang_us": 1057.486
+          },
+          "fastest_das_revision": "3910d3a"
+        },
+        "spec_masked_e48_c256": {
+          "3910d3a": {
+            "gate_down": [
+              "asm1000",
+              "asm1000"
+            ],
+            "initial_gate_down": [
+              "asm1000",
+              "asm1000"
+            ],
+            "valid_mode_pairs": 25,
+            "tilelang_us": 4139.184,
+            "das_us": 4246.4705,
+            "paired_das_minus_tilelang_us": 107.66
+          },
+          "9091fc0": {
+            "gate_down": [
+              "packed2000",
+              "packed2000"
+            ],
+            "initial_gate_down": [
+              "packed2002",
+              "packed2002"
+            ],
+            "valid_mode_pairs": 16,
+            "tilelang_us": 4136.1505,
+            "das_us": 6310.7695,
+            "paired_das_minus_tilelang_us": 2172.565
+          },
+          "fastest_das_revision": "3910d3a"
+        }
+      },
+      "wins_by_revision": {
+        "3910d3a": 11,
+        "9091fc0": 12
+      },
+      "wins_against_both": 11,
+      "remaining_masked_cases": [
+        "spec_masked_e11_c32",
+        "spec_masked_e6_c16",
+        "spec_masked_e8_c32"
+      ]
+    }
+  },
+  "masked_cases_faster_on_both_cards_against_both_revisions": 11
+}
