@@ -75,3 +75,17 @@ python paired_masked.py --case-file spec_v41_flash_ep8_cases.json \
 | masked E6/C16 | 10.07 / 11.88 | 12.31 / 12.61 |
 | masked E8/C32 | 28.67 / 28.67 | 30.11 / 29.86 |
 | masked E11/C32 | 7.70 / 6.95 | 26.37 / 28.35 |
+
+## DAS Graph 基线复核
+
+2026-12-11 在同两张卡上复测了两版公开 DAS 的 14 档 masked Graph。每档在 `3910d3a` 和 `9091fc0` 分别评估 25 和 16 种通过检查的 gate/down 组合，每个候选先做 8 对筛选，再用 64 对计时与原组合确认。按每卡每档选两版实测中更强的基线后，两卡仍各有 **11/14** 档 masked 达标。两版 contiguous Graph 使用相同的 gfx936 代码对象，计入其 **14/14** 后，两卡各为 **25/28**。 [逐档模式与结果](benchmarks/das-graph-sweep-summary.json)
+
+这次 Graph 复核实测了 `3910d3a` 和 `9091fc0`。公开主分支 `8036355` 的源码核对显示，174 个 BF16 grouped 相关文件的 Git blob 和该测试使用的 BF16 Python 分派逻辑与 `9091fc0` 一致。 [公开主分支提交](https://github.com/HYGON-AI/deepgemm-das/commit/803635524cbee1e977a6e316901f3c61ffe9eab0)
+
+先在对应 DAS 版本下运行 `bench.py` 生成该版本的 `audit/modes.json`。下列命令复测 masked Graph。
+
+```bash
+python sweep_das_masked_graph.py --cases spec_v41_flash_ep8_cases.json \
+  --modes audit/modes.json --pci-bus "$PCI_BUS" --screen-pairs 8 \
+  --confirm-pairs 64 --out audit/das-graph-modes.json
+```
