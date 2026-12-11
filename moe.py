@@ -56,6 +56,7 @@ class Tile:
     gate_expert_stride: int = 1
     gate_k_stride: int = 1
     contiguous_decode_gemv: bool = False
+    masked_gate_e15_pipeline: bool = False
 
 
 MASKED_DOWN_256_GENERIC = Tile(
@@ -105,10 +106,14 @@ MASKED_DOWN_ADAPTIVE = {
 }
 
 MASKED_DOWN_C32_N32 = Tile(32, 32, 256, 128, masked_down_adaptive=True)
+MASKED_GATE_E15_FALLBACK = Tile(
+    64, 32, 256, 256, cache_gate_a=True, gate_full_store=True,
+    k_order=1, gate_ilp=True, trans_c=True, rebase_weights=True, m_first=True,
+    aligned_rows=True,
+)
+MASKED_GATE_E15_PIPELINE = replace(MASKED_GATE_E15_FALLBACK, masked_gate_e15_pipeline=True)
 MASKED_C64_E15_TILES = (
-    Tile(64, 32, 256, 256, cache_gate_a=True, gate_full_store=True,
-         k_order=1, gate_ilp=True, trans_c=True, rebase_weights=True, m_first=True,
-         aligned_rows=True),
+    MASKED_GATE_E15_PIPELINE,
     replace(MASKED_DOWN_ADAPTIVE[64], adaptive_down_ilp=True,
             down_expert_stride=2, down_k_stride=7),
 )
@@ -225,6 +230,15 @@ def recommended_tiles(
 @lru_cache(maxsize=64)
 def _compile(masked: bool, gate_up: bool, tile: Tile, groups: int = LOCAL_EXPERTS,
              capacity: int | None = None):
+    if tile.masked_gate_e15_pipeline:
+        if (
+            not masked or not gate_up or groups != 15 or capacity != 64
+            or tile != MASKED_GATE_E15_PIPELINE
+        ):
+            raise ValueError("The E15 gate pipeline requires the masked E15/C64 gate tile.")
+        from masked_gate_wave_tilelang import compile_wave_gate_e15
+
+        return compile_wave_gate_e15()
     k_order = tile.k_order
     if k_order not in (0, 1, 2, 3, 4) or (k_order and (not masked or tile.register_stages is not None)):
         raise ValueError("Unsupported K traversal.")
@@ -598,6 +612,11 @@ def gate_up(x, weights, metadata, routing_weights, *, layout, out=None, tile=Non
     )
     if x.shape[1]:
         tile = tile or recommended_tiles(layout, x.shape[1], expert_groups=weights.shape[0])[0]
+        if tile.masked_gate_e15_pipeline:
+            if layout != "masked" or x.shape[1] != 64 or weights.shape[0] != 15:
+                raise ValueError("The E15 gate pipeline requires masked inputs with 15 experts and capacity 64.")
+            if not _supports_wave_down(x.device):
+                tile = MASKED_GATE_E15_FALLBACK
         if tile.masked_gate_adaptive and x.shape[1] != tile.m:
             raise ValueError("The masked capacity must match the adaptive gate tile.")
         if (tile.masked_decode_gemv or tile.contiguous_decode_gemv) and not _supports_wave_down(x.device):

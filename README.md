@@ -43,7 +43,7 @@ python bench.py --case-file spec_v41_flash_ep8_cases.json --gpu-events \
   --das-revision 3910d3a89dcde925639e9997cb930370f00d2066 \
   --out audit/modes.json
 python paired_masked.py --case-file spec_v41_flash_ep8_cases.json \
-  --baseline-file audit/modes.json --pci-bus "$PCI_BUS" --pairs 48 \
+  --baseline-file audit/modes.json --pci-bus "$PCI_BUS" --pairs 96 \
   --out audit/eager.json
 ```
 
@@ -55,26 +55,23 @@ python paired_masked.py --case-file spec_v41_flash_ep8_cases.json \
 hipcc -std=c++17 --offload-arch=gfx936 -O2 -shared -fPIC \
   das_contiguous_graph.hip -o audit/libdas_contiguous_graph.so
 python paired_masked.py --case-file spec_v41_flash_ep8_cases.json \
-  --baseline-file audit/modes.json --pci-bus "$PCI_BUS" --pairs 48 \
+  --baseline-file audit/modes.json --pci-bus "$PCI_BUS" --pairs 96 \
   --graph --contiguous-asm-graph audit/libdas_contiguous_graph.so \
   --out audit/graph.json
 ```
 
 ## 双卡结果
 
-2026-12-10 的全量复测覆盖任务书 B.1 的 28 档，每卡每档各做 96 对直接调用和 graph replay 计时，全部通过数值与 padding 检查。第 5、6 张卡直接调用分别有 **25/28**、**25/28** 档领先 DAS，graph replay 分别有 **24/28**、**24/28** 档领先。两种模式在两卡均领先的用例有 **24/28** 档，其中 contiguous 达标 **14/14** 档。 [直接调用结果](benchmarks/eager-summary.json) · [Graph replay 结果](benchmarks/graph-summary.json)
+2026-12-10 的全量复测覆盖任务书 B.1 的 28 档，每卡每档各做 96 对直接调用和 graph replay 计时，全部通过数值与 padding 检查。第 5、6 张卡直接调用分别有 **25/28**、**25/28** 档领先 DAS，graph replay 分别有 **25/28**、**25/28** 档领先。两种模式在两卡均领先的用例有 **25/28** 档，其中 contiguous 达标 **14/14** 档。 [直接调用结果](benchmarks/eager-summary.json) · [Graph replay 结果](benchmarks/graph-summary.json)
 
-E6/C16、E8/C32 与 E11/C32 的固定 Tile 组合在模块加载时构造。每卡每档 192 对配对测试中，三档的直接调用分别快约 2.2、3.3–3.9、3.4–3.6 μs。原版和候选使用相同的 GPU 内核，中间输出和最终输出逐元素一致，Graph replay 的配对中位差在 0.16 μs 内。
+在 gfx936 的 E15/C64 masked 路径中，gate/up 按设备端 mask 搬运有效激活行，并用同一 TileLang 启动完成两路 MMAC 和 SwiGLU。两卡各做 192 对专项计时，直接调用相对上一版分别快 6.23、6.17 μs，graph replay 分别快 7.57、7.78 μs。
 
-此前的小行数分块复测中，contiguous 的 E3/C16、E6/C16、E8/C32 在两张卡的 graph replay 分别领先 DAS 约 117、306、255 μs。
+同一轮 96 对全量计时中，E15/C64 在第 5、6 张卡分别领先 DAS 9.87、9.21 μs（直接调用）和 6.82、6.95 μs（graph replay）。
 
 表中差值单位为 μs，正值表示 TileLang 慢于 DAS。
 
-| Masked shape | 直接调用第 5 / 6 张卡 | Graph replay 第 5 / 6 张卡 |
+| Shape | 直接调用第 5 / 6 张卡 | Graph replay 第 5 / 6 张卡 |
 | --- | ---: | ---: |
-| E6/C16 | 12.19 / 10.13 | 12.28 / 12.68 |
-| E8/C32 | 29.09 / 28.81 | 29.69 / 29.78 |
-| E11/C32 | 7.89 / 7.52 | 26.77 / 27.15 |
-| E15/C64 | 领先 / 领先 | 0.69 / 0.47 |
-
-上一版在单独复测 E15/C64 的 192 对 graph replay 中，两卡分别领先 5.39、7.17 μs。E15/C64 的 GPU 内核沿用上一版，完整审计以本轮 96 对数据为准。
+| masked E6/C16 | 10.07 / 11.88 | 12.31 / 12.61 |
+| masked E8/C32 | 28.67 / 28.67 | 30.11 / 29.86 |
+| masked E11/C32 | 7.70 / 6.95 | 26.37 / 28.35 |
