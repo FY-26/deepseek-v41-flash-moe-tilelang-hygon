@@ -9,6 +9,155 @@
 #include <tl_templates/hcu/debug.h>
 #include <tl_templates/hcu/barrier.h>
 
+namespace v41_e8_short_gate {
+
+constexpr int experts = 8;
+constexpr int capacity = 32;
+constexpr int hidden = 5120;
+constexpr int intermediate = 2304;
+constexpr int tile_k = 512;
+constexpr int phases = tile_k / 32;
+constexpr int tile_elements = 16 * tile_k;
+static_assert(2 * 2 * tile_elements * sizeof(bfloat16_t) == 65536);
+
+template <int Cache>
+__device__ __forceinline__ void direct_copy(
+    bfloat16_t* dest, int32x4_t resource, uint32_t lane_bytes, uint32_t wave_bytes) {
+  auto* lds = reinterpret_cast<__attribute__((address_space(3))) int*>(
+      reinterpret_cast<uintptr_t>(dest));
+  __builtin_amdgcn_raw_buffer_load_async_lds(resource, lds, 16, lane_bytes, wave_bytes, 0, Cache);
+}
+
+template <int WeightK, int Cache>
+__device__ __forceinline__ void load_w(
+    bfloat16_t* shared, int32x4_t w, int k, int lane) {
+  constexpr int lanes_per_row = WeightK / 8;
+  constexpr int rows_per_issue = 64 / lanes_per_row;
+  #pragma unroll
+  for (int stripe = 0; stripe < 16 / rows_per_issue; ++stripe) {
+    const int first = stripe * rows_per_issue;
+    const int lane_row = lane / lanes_per_row;
+    const int lane_chunk = lane & (lanes_per_row - 1);
+    const int row = first + lane_row;
+    const int xor_chunk = row & 7;
+    const int source_row = (first & 7) + (first / 8) * intermediate;
+    direct_copy<Cache>(shared + first * WeightK + lane * 8, w,
+                       lane_row * hidden * 2 + (lane_chunk ^ xor_chunk) * 16,
+                       (source_row * hidden + k) * 2);
+  }
+  tl::cp_async_commit();
+}
+
+__device__ __forceinline__ void issue_a(
+    bfloat16_t* tile, int32x4_t resource, int start, int lane) {
+#pragma unroll
+  for (int row = 0; row < 16; ++row) {
+    const int raw_vector = lane ^ row;
+    const uint32_t bytes = (row * hidden + start + raw_vector * 8) * sizeof(bfloat16_t);
+    direct_copy<0>(tile + row * tile_k + lane * 8, resource, bytes, 0);
+  }
+  tl::cp_async_commit();
+}
+
+template <int Pending>
+__device__ __forceinline__ void publish() {
+  __builtin_amdgcn_sched_barrier(0);
+  tl::cp_async_wait<Pending>();
+  __builtin_amdgcn_sched_barrier(0);
+  __syncthreads();
+}
+
+__device__ __forceinline__ void retire() {
+  __builtin_amdgcn_sched_barrier(0);
+  asm volatile("s_waitcnt lgkmcnt(0)" ::: "memory");
+  __syncthreads();
+  __builtin_amdgcn_sched_barrier(0);
+}
+
+__device__ __forceinline__ void snapshot_a(
+    uint4 (&reused)[phases], const bfloat16_t* tile, int lane) {
+  const int row = lane & 15;
+#pragma unroll
+  for (int phase = 0; phase < phases; ++phase) {
+    const int vector = (phase * 4 + (lane >> 4)) ^ row;
+    reused[phase] = *reinterpret_cast<const uint4*>(tile + row * tile_k + vector * 8);
+  }
+}
+
+__device__ __forceinline__ void project(
+    float32x4& result, const uint4 (&reused)[phases], const bfloat16_t* tile, int lane) {
+  const int row = lane & 15;
+  const auto* weights = tile + row * tile_k;
+  for (int phase = 0; phase < phases; ++phase) {
+    const int vector = (phase * 4 + (lane >> 4)) ^ (row & 7);
+    const uint4 fragment = *reinterpret_cast<const uint4*>(weights + vector * 8);
+    const auto* w = reinterpret_cast<const bfloat16x4_vec*>(&fragment);
+    const auto* a = reinterpret_cast<const bfloat16x4_vec*>(&reused[phase]);
+    result = __builtin_hcu_mmac_f32_16x16x16_bf16(w[0], a[0], result);
+    result = __builtin_hcu_mmac_f32_16x16x16_bf16(w[1], a[1], result);
+  }
+}
+
+__device__ __forceinline__ void store(
+    bfloat16_t* output, const float* route, float32x4 result,
+    int expert, int column, int valid, int lane) {
+#pragma unroll
+  for (int element = 0; element < 4; ++element) {
+    const float peer = tl::shfl_xor<8>(result[element]);
+    const int row = element * 4 + (lane >> 4);
+    if (!(lane & 8) && row < valid) {
+      const int token = expert * capacity + row;
+      const int col = column + (lane & 7);
+      const float gate = min(float(bfloat16_t(result[element])), 10.0f);
+      const float up = max(-10.0f, min(float(bfloat16_t(peer)), 10.0f));
+      const auto value = bfloat16_t(((gate / (1.0f + expf(-gate))) * up) * route[token]);
+      tl::hcu_buffer_store<unsigned short, 1, false>(
+          tl::bit_cast<tl::thread_buffer<unsigned short, 1>>(value),
+          reinterpret_cast<unsigned short*>(output),
+          token * intermediate + col, true, experts * capacity * intermediate);
+    }
+  }
+}
+
+__device__ __forceinline__ void run(
+    const bfloat16_t* x, const bfloat16_t* w, const float* route, bfloat16_t* output,
+    void* shared, int valid) {
+  const int expert = (static_cast<int>(blockIdx.y) * 3) & 7;
+  const int tid = static_cast<int>(threadIdx.x);
+  const int wave = __builtin_amdgcn_readfirstlane(tid >> 6);
+  const int lane = tid & 63;
+  const int column = static_cast<int>(blockIdx.x) * 16 + wave * 8;
+  const auto input = tl::make_wave_buffer_resource(x + expert * capacity * hidden, valid * hidden * 2);
+  const auto weights = tl::make_wave_buffer_resource(
+      w + (expert * 2 * intermediate + column) * hidden, (intermediate + 8) * hidden * 2);
+  // Each wave owns a private activation slot and weight slot.
+  auto* a = reinterpret_cast<bfloat16_t*>(shared) + wave * 2 * tile_elements;
+  auto* b = a + tile_elements;
+  float32x4 result{};
+  uint4 reused[phases];
+
+  issue_a(a, input, 0, lane);
+  load_w<tile_k, 2>(b, weights, 0, lane);
+  for (int start = tile_k; start < hidden; start += tile_k) {
+    // Keep the current activation read ahead of its slot reuse.
+    publish<1>();
+    snapshot_a(reused, a, lane);
+    retire();
+    issue_a(a, input, start, lane);
+    publish<1>();
+    project(result, reused, b, lane);
+    retire();
+    load_w<tile_k, 2>(b, weights, start, lane);
+  }
+  publish<1>();
+  snapshot_a(reused, a, lane);
+  publish<0>();
+  project(result, reused, b, lane);
+  store(output, route, result, expert, column, valid, lane);
+}
+
+}  // namespace v41_e8_short_gate
+
 __device__ __forceinline__ void v41_e8_c32_gate(int* __restrict__ Counts, float* __restrict__ Route, bfloat16_t* __restrict__ W, bfloat16_t* __restrict__ X, bfloat16_t* __restrict__ Y, void* buf_dyn_shmem) {
   const int32x4_t X_cp_async_resource = tl::make_wave_buffer_resource(reinterpret_cast<const void *>(X), 0xfffffffcu);
   const int32x4_t W_cp_async_resource = tl::make_wave_buffer_resource(reinterpret_cast<const void *>(W), 0xfffffffcu);
@@ -127,107 +276,7 @@ __device__ __forceinline__ void v41_e8_c32_gate(int* __restrict__ Counts, float*
     }
   } else {
     if (0 < valid) {
-      float broadcast_var_2 = 0x0p+0f/*0.000000e+00*/;
-      *(float4*)(projection_1 + 0) = make_float4(broadcast_var_2, broadcast_var_2, broadcast_var_2, broadcast_var_2);
-      float broadcast_var_3 = 0x0p+0f/*0.000000e+00*/;
-      *(float4*)(up_1 + 0) = make_float4(broadcast_var_3, broadcast_var_3, broadcast_var_3, broadcast_var_3);
-      #pragma unroll
-      for (int i_9 = 0; i_9 < 8; ++i_9) {
-        tl::cp_async_gs<16>(reinterpret_cast<void *>(reinterpret_cast<uintptr_t>((&(((bfloat16_t*)a)[((i_9 * 1024) + (((int)threadIdx.x) * 8))]))) | static_cast<uint64_t>(((((((i_9 * 2) + (((int)threadIdx.x) >> 6))) & 3) * 2)) << 16)), (&(X[((((((((int)blockIdx.y) * 3) & 7) * 163840) + (i_9 * 10240)) + ((((int)threadIdx.x) >> 6) * 5120)) + ((((int)threadIdx.x) & 63) * 8))])), X_cp_async_resource, (((((((((int)blockIdx.y) * 3) & 7) * 163840) + (i_9 * 10240)) + ((((int)threadIdx.x) >> 6) * 5120)) + ((((int)threadIdx.x) & 63) * 8))) * sizeof(unsigned short));
-      }
-      tl::cp_async_commit();
-      #pragma unroll
-      for (int i_10 = 0; i_10 < 8; ++i_10) {
-        tl::cp_async_gs<16>(reinterpret_cast<void *>(reinterpret_cast<uintptr_t>((&(((bfloat16_t*)w)[((i_10 * 1024) + (((int)threadIdx.x) * 8))]))) | static_cast<uint64_t>(((((((i_10 * 2) + (((int)threadIdx.x) >> 6))) & 3) * 2)) << 16)), (&(W[(((((((((int)blockIdx.y) * 3) & 7) * 23592960) + (((int)blockIdx.x) * 81920)) + (i_10 * 10240)) + ((((int)threadIdx.x) >> 6) * 5120)) + ((((int)threadIdx.x) & 63) * 8))])), W_cp_async_resource, ((((((((((int)blockIdx.y) * 3) & 7) * 23592960) + (((int)blockIdx.x) * 81920)) + (i_10 * 10240)) + ((((int)threadIdx.x) >> 6) * 5120)) + ((((int)threadIdx.x) & 63) * 8))) * sizeof(unsigned short));
-      }
-      tl::cp_async_commit();
-      #pragma unroll
-      for (int i_11 = 0; i_11 < 8; ++i_11) {
-        tl::cp_async_gs<16>(reinterpret_cast<void *>(reinterpret_cast<uintptr_t>((&(((bfloat16_t*)w_up)[((i_11 * 1024) + (((int)threadIdx.x) * 8))]))) | static_cast<uint64_t>(((((((i_11 * 2) + (((int)threadIdx.x) >> 6))) & 3) * 2)) << 16)), (&(W[((((((((((int)blockIdx.y) * 3) & 7) * 23592960) + (((int)blockIdx.x) * 81920)) + (i_11 * 10240)) + ((((int)threadIdx.x) >> 6) * 5120)) + ((((int)threadIdx.x) & 63) * 8)) + 11796480)])), W_cp_async_resource, (((((((((((int)blockIdx.y) * 3) & 7) * 23592960) + (((int)blockIdx.x) * 81920)) + (i_11 * 10240)) + ((((int)threadIdx.x) >> 6) * 5120)) + ((((int)threadIdx.x) & 63) * 8)) + 11796480)) * sizeof(unsigned short));
-      }
-      tl::cp_async_commit();
-      for (int block_k_1 = 0; block_k_1 < 9; ++block_k_1) {
-        tl::cp_async_wait<2>();
-        __syncthreads();
-        #pragma unroll
-        for (int i_12 = 0; i_12 < 16; ++i_12) {
-          *(uint4*)(a_reused_1 + (i_12 * 8)) = *(uint4*)(((bfloat16_t*)a) + (((((int)threadIdx.x) & 15) * 512) + (((((i_12 * 4) + ((((int)threadIdx.x) & 3) * 2)) + ((((int)threadIdx.x) & 63) >> 4)) & 63) * 8)));
-        }
-        tl::cp_async_wait<1>();
-        __syncthreads();
-        #pragma unroll
-        for (int i_13 = 0; i_13 < 8; ++i_13) {
-          tl::cp_async_gs<16>(reinterpret_cast<void *>(reinterpret_cast<uintptr_t>((&(((bfloat16_t*)a)[((i_13 * 1024) + (((int)threadIdx.x) * 8))]))) | static_cast<uint64_t>(((((((i_13 * 2) + (((int)threadIdx.x) >> 6))) & 3) * 2)) << 16)), (&(X[((((((((((int)blockIdx.y) * 3) & 7) * 163840) + (i_13 * 10240)) + ((((int)threadIdx.x) >> 6) * 5120)) + (block_k_1 * 512)) + ((((int)threadIdx.x) & 63) * 8)) + 512)])), X_cp_async_resource, (((((((((((int)blockIdx.y) * 3) & 7) * 163840) + (i_13 * 10240)) + ((((int)threadIdx.x) >> 6) * 5120)) + (block_k_1 * 512)) + ((((int)threadIdx.x) & 63) * 8)) + 512)) * sizeof(unsigned short));
-        }
-        tl::cp_async_commit();
-        {
-          bfloat16_t B_local_4[8];
-          for (int ki_4 = 0; ki_4 < 16; ++ki_4) {
-            *(uint4*)(B_local_4 + 0) = *(uint4*)(((bfloat16_t*)w) + (((((int)threadIdx.x) & 15) * 512) + (((((ki_4 * 4) + ((((int)threadIdx.x) & 3) * 2)) + ((((int)threadIdx.x) & 63) >> 4)) & 63) * 8)));
-            for (int kp_4 = 0; kp_4 < 2; ++kp_4) {
-              *(((float32x4*)projection_1) + 0) = __builtin_hcu_mmac_f32_16x16x16_bf16(*(((bfloat16x4_vec*)B_local_4) + kp_4), *(((bfloat16x4_vec*)a_reused_1) + ((ki_4 * 2) + kp_4)), *((float32x4*)projection_1 + 0));
-            }
-          }
-        }
-        tl::cp_async_wait<1>();
-        __syncthreads();
-        #pragma unroll
-        for (int i_14 = 0; i_14 < 8; ++i_14) {
-          tl::cp_async_gs<16>(reinterpret_cast<void *>(reinterpret_cast<uintptr_t>((&(((bfloat16_t*)w)[((i_14 * 1024) + (((int)threadIdx.x) * 8))]))) | static_cast<uint64_t>(((((((i_14 * 2) + (((int)threadIdx.x) >> 6))) & 3) * 2)) << 16)), (&(W[(((((((((((int)blockIdx.y) * 3) & 7) * 23592960) + (((int)blockIdx.x) * 81920)) + (i_14 * 10240)) + ((((int)threadIdx.x) >> 6) * 5120)) + (block_k_1 * 512)) + ((((int)threadIdx.x) & 63) * 8)) + 512)])), W_cp_async_resource, ((((((((((((int)blockIdx.y) * 3) & 7) * 23592960) + (((int)blockIdx.x) * 81920)) + (i_14 * 10240)) + ((((int)threadIdx.x) >> 6) * 5120)) + (block_k_1 * 512)) + ((((int)threadIdx.x) & 63) * 8)) + 512)) * sizeof(unsigned short));
-        }
-        tl::cp_async_commit();
-        {
-          bfloat16_t B_local_5[8];
-          for (int ki_5 = 0; ki_5 < 16; ++ki_5) {
-            *(uint4*)(B_local_5 + 0) = *(uint4*)(((bfloat16_t*)w_up) + (((((int)threadIdx.x) & 15) * 512) + (((((ki_5 * 4) + ((((int)threadIdx.x) & 3) * 2)) + ((((int)threadIdx.x) & 63) >> 4)) & 63) * 8)));
-            for (int kp_5 = 0; kp_5 < 2; ++kp_5) {
-              *(((float32x4*)up_1) + 0) = __builtin_hcu_mmac_f32_16x16x16_bf16(*(((bfloat16x4_vec*)B_local_5) + kp_5), *(((bfloat16x4_vec*)a_reused_1) + ((ki_5 * 2) + kp_5)), *((float32x4*)up_1 + 0));
-            }
-          }
-        }
-        __syncthreads();
-        #pragma unroll
-        for (int i_15 = 0; i_15 < 8; ++i_15) {
-          tl::cp_async_gs<16>(reinterpret_cast<void *>(reinterpret_cast<uintptr_t>((&(((bfloat16_t*)w_up)[((i_15 * 1024) + (((int)threadIdx.x) * 8))]))) | static_cast<uint64_t>(((((((i_15 * 2) + (((int)threadIdx.x) >> 6))) & 3) * 2)) << 16)), (&(W[(((((((((((int)blockIdx.y) * 3) & 7) * 23592960) + (((int)blockIdx.x) * 81920)) + (i_15 * 10240)) + ((((int)threadIdx.x) >> 6) * 5120)) + (block_k_1 * 512)) + ((((int)threadIdx.x) & 63) * 8)) + 11796992)])), W_cp_async_resource, ((((((((((((int)blockIdx.y) * 3) & 7) * 23592960) + (((int)blockIdx.x) * 81920)) + (i_15 * 10240)) + ((((int)threadIdx.x) >> 6) * 5120)) + (block_k_1 * 512)) + ((((int)threadIdx.x) & 63) * 8)) + 11796992)) * sizeof(unsigned short));
-        }
-        tl::cp_async_commit();
-      }
-      tl::cp_async_wait<2>();
-      __syncthreads();
-      #pragma unroll
-      for (int i_16 = 0; i_16 < 16; ++i_16) {
-        *(uint4*)(a_reused_1 + (i_16 * 8)) = *(uint4*)(((bfloat16_t*)a) + (((((int)threadIdx.x) & 15) * 512) + (((((i_16 * 4) + ((((int)threadIdx.x) & 3) * 2)) + ((((int)threadIdx.x) & 63) >> 4)) & 63) * 8)));
-      }
-      tl::cp_async_wait<1>();
-      __syncthreads();
-      {
-        bfloat16_t B_local_6[8];
-        for (int ki_6 = 0; ki_6 < 16; ++ki_6) {
-          *(uint4*)(B_local_6 + 0) = *(uint4*)(((bfloat16_t*)w) + (((((int)threadIdx.x) & 15) * 512) + (((((ki_6 * 4) + ((((int)threadIdx.x) & 3) * 2)) + ((((int)threadIdx.x) & 63) >> 4)) & 63) * 8)));
-          for (int kp_6 = 0; kp_6 < 2; ++kp_6) {
-            *(((float32x4*)projection_1) + 0) = __builtin_hcu_mmac_f32_16x16x16_bf16(*(((bfloat16x4_vec*)B_local_6) + kp_6), *(((bfloat16x4_vec*)a_reused_1) + ((ki_6 * 2) + kp_6)), *((float32x4*)projection_1 + 0));
-          }
-        }
-      }
-      tl::cp_async_wait<0>();
-      __syncthreads();
-      {
-        bfloat16_t B_local_7[8];
-        for (int ki_7 = 0; ki_7 < 16; ++ki_7) {
-          *(uint4*)(B_local_7 + 0) = *(uint4*)(((bfloat16_t*)w_up) + (((((int)threadIdx.x) & 15) * 512) + (((((ki_7 * 4) + ((((int)threadIdx.x) & 3) * 2)) + ((((int)threadIdx.x) & 63) >> 4)) & 63) * 8)));
-          for (int kp_7 = 0; kp_7 < 2; ++kp_7) {
-            *(((float32x4*)up_1) + 0) = __builtin_hcu_mmac_f32_16x16x16_bf16(*(((bfloat16x4_vec*)B_local_7) + kp_7), *(((bfloat16x4_vec*)a_reused_1) + ((ki_7 * 2) + kp_7)), *((float32x4*)up_1 + 0));
-          }
-        }
-      }
-      if ((((int)threadIdx.x) >> 6) == 0) {
-        #pragma unroll
-        for (int i_17 = 0; i_17 < 4; ++i_17) {
-          if (((i_17 * 4) + ((((int)threadIdx.x) & 63) >> 4)) < valid) {
-            tl::hcu_buffer_store<unsigned short, 1, false>(tl::bit_cast<tl::thread_buffer<unsigned short, 1>>(((bfloat16_t)(((min(((float)((bfloat16_t)projection_1[i_17])), 0x1.4p+3f/*1.000000e+01*/) / (0x1p+0f/*1.000000e+00*/ + expf((min(((float)((bfloat16_t)projection_1[i_17])), 0x1.4p+3f/*1.000000e+01*/) * -0x1p+0f/*-1.000000e+00*/)))) * max(-0x1.4p+3f/*-1.000000e+01*/, min(((float)((bfloat16_t)up_1[i_17])), 0x1.4p+3f/*1.000000e+01*/))) * Route[(((((((int)blockIdx.y) * 3) & 7) * 32) + (i_17 * 4)) + ((((int)threadIdx.x) & 63) >> 4))]))), reinterpret_cast<unsigned short*>(Y), (((((((((int)blockIdx.y) * 3) & 7) * 73728) + (i_17 * 9216)) + (((((int)threadIdx.x) & 63) >> 4) * 2304)) + (((int)blockIdx.x) * 16)) + (((int)threadIdx.x) & 15)), true, 589824);
-          }
-        }
-      }
+      v41_e8_short_gate::run(X, W, Route, Y, buf_dyn_shmem, valid);
     }
   }
 }

@@ -119,3 +119,11 @@ python sweep_das_masked_graph.py --cases spec_v41_flash_ep8_cases.json \
 发布入口每卡每模式各做 192 对正常前向。第 5、6 张卡的 E8/C32 Eager 分别比上一版快 1.20、0.98 μs，Graph 分别快 1.29、1.07 μs。E11/C32 的 Eager 分别快 3.41、3.93 μs，Graph 分别快 3.54、3.74 μs。两张卡均通过 BF16、padding 和变更 mask 后的回放验证。
 
 两卡均通过 28 档全量数值与 padding 回归。每卡每档各做 96 对计时，Eager 和 Graph 都有 25/28 档领先 DAS。E8/C32 在 Graph 中仍慢 28.61、28.53 μs，E11/C32 慢 16.16、18.75 μs。 [全量回归与实际发布入口复测](benchmarks/c32-publication-reuse-summary.json)
+
+## E8/C32 的短专家 gate/up
+
+专家有效行数为 1 到 16 时，每条 wave 用自己的 LDS 槽交错搬运激活和两路权重，将八列 gate 和八列 up 合并到同一组 MMAC。计算当前权重时可搬运下一块激活，最后由 wave shuffle 配对两路结果并完成 SwiGLU。第 5、6 张卡均通过带 0、16、17 和 32 行的 BF16、padding 和修改 mask 回放检查。
+
+任务书 mask 下，每卡每模式各做 128 对完整前向计时。第 5、6 张卡的 Eager 分别比 `5c44824` 快 3.74、1.62 μs，Graph 快 3.68、1.54 μs。通过正常入口编译的 gfx936 指令与专项计时版本一致。 [配对结果和全量回归](benchmarks/e8-short-gate-summary.json)
+
+28 档全量回归中，25 档在两卡两种模式都超过 DAS `3910d3a`。E8/C32 的 Graph 在两卡均慢约 27.27 μs。第 5 张卡按先前筛出的组合复测 DAS `9091fc0`，Eager 仍慢 26.84 μs，Graph 慢 27.93 μs。
