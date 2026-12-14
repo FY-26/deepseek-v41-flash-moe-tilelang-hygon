@@ -59,6 +59,9 @@ class Tile:
     masked_gate_e15_pipeline: bool = False
     masked_e11_pipeline: bool = False
     masked_e8_gate_pipeline: bool = False
+    masked_e8_down_pipeline: bool = False
+    masked_e6_pipeline: bool = False
+    masked_wide_k_pipeline: bool = False
 
 
 MASKED_DOWN_256_GENERIC = Tile(
@@ -126,14 +129,27 @@ MASKED_C64_E19_TILES = (
 )
 
 
+MASKED_WIDE_K_GATE_FALLBACK = Tile(
+    16, 32, 256, 128, cache_gate_a=True, gate_full_store=True,
+    m_first=True, trans_c=True, rebase_weights=True,
+)
+MASKED_WIDE_K_DOWN_FALLBACK = Tile(
+    16, 64, 256, 128, m_first=True, trans_c=True, rebase_weights=True,
+)
+MASKED_WIDE_K_TILES = (
+    replace(MASKED_WIDE_K_GATE_FALLBACK, masked_wide_k_pipeline=True),
+    replace(MASKED_WIDE_K_DOWN_FALLBACK, masked_wide_k_pipeline=True),
+)
+
+
 MASKED_C16_E6_TILES = (
-    MASKED_GATE_C16_COMBINED,
-    replace(MASKED_DOWN_ADAPTIVE[16], k_order=4, transpose_adaptive_down=True),
+    replace(MASKED_GATE_C16_COMBINED, masked_e6_pipeline=True),
+    replace(MASKED_DOWN_ADAPTIVE[16], k_order=4, transpose_adaptive_down=True, masked_e6_pipeline=True),
 )
 MASKED_C32_E8_TILES = (
     replace(MASKED_GATE_C32_WIDE_K, gate_ilp=True, gate_expert_stride=3, masked_e8_gate_pipeline=True),
     replace(MASKED_DOWN_C32_N32, k_order=1, adaptive_down_ilp=True,
-            transpose_adaptive_down=True),
+            transpose_adaptive_down=True, masked_e8_down_pipeline=True),
 )
 MASKED_C32_E11_TILES = (
     replace(MASKED_GATE_C32_WIDE_K, k_order=3, gate_ilp=True, gate_expert_stride=3, masked_e11_pipeline=True),
@@ -161,6 +177,10 @@ def recommended_tiles(
                 return MASKED_C32_E8_TILES
             if expert_groups == 11:
                 return MASKED_C32_E11_TILES
+        if max_rows_per_expert is not None and 0 < max_rows_per_expert <= 32:
+            return MASKED_WIDE_K_TILES
+        if row_extent <= 32:
+            return MASKED_WIDE_K_TILES
         scheduled = dict(m_first=True, trans_c=True, rebase_weights=True)
         aligned = dict(scheduled, aligned_rows=True)
         small_down = Tile(16, 128, 128, 128, m_first=True)
@@ -232,12 +252,30 @@ def recommended_tiles(
 @lru_cache(maxsize=64)
 def _compile(masked: bool, gate_up: bool, tile: Tile, groups: int = LOCAL_EXPERTS,
              capacity: int | None = None):
+    if tile.masked_wide_k_pipeline:
+        if masked and tile == MASKED_WIDE_K_TILES[int(not gate_up)]:
+            from masked_e11_tilelang import compile_masked_wide_k
+
+            return compile_masked_wide_k(gate_up, groups)
+        tile = replace(tile, masked_wide_k_pipeline=False)
+    if tile.masked_e6_pipeline:
+        if masked and groups == 6 and capacity == 16 and tile == MASKED_C16_E6_TILES[int(not gate_up)]:
+            from masked_e11_tilelang import compile_masked_e6
+
+            return compile_masked_e6(gate_up)
+        tile = replace(tile, masked_e6_pipeline=False)
     if tile.masked_e8_gate_pipeline:
         if masked and gate_up and groups == 8 and capacity in (None, 32) and tile == MASKED_C32_E8_TILES[0]:
             from masked_e11_tilelang import compile_masked_e8_gate
 
             return compile_masked_e8_gate()
         tile = replace(tile, masked_e8_gate_pipeline=False)
+    if tile.masked_e8_down_pipeline:
+        if masked and not gate_up and groups == 8 and capacity in (None, 32) and tile == MASKED_C32_E8_TILES[1]:
+            from masked_e11_tilelang import compile_masked_e8_down
+
+            return compile_masked_e8_down()
+        tile = replace(tile, masked_e8_down_pipeline=False)
     if tile.masked_e11_pipeline:
         if masked and groups == 11 and capacity == 32 and tile == MASKED_C32_E11_TILES[int(not gate_up)]:
             from masked_e11_tilelang import compile_masked_e11
@@ -626,8 +664,8 @@ def gate_up(x, weights, metadata, routing_weights, *, layout, out=None, tile=Non
     )
     if x.shape[1]:
         tile = tile or recommended_tiles(layout, x.shape[1], expert_groups=weights.shape[0])[0]
-        if (tile.masked_e11_pipeline or tile.masked_e8_gate_pipeline) and not _supports_wave_down(x.device):
-            tile = replace(tile, masked_e11_pipeline=False, masked_e8_gate_pipeline=False)
+        if (tile.masked_e11_pipeline or tile.masked_e8_gate_pipeline or tile.masked_e6_pipeline or tile.masked_wide_k_pipeline) and not _supports_wave_down(x.device):
+            tile = replace(tile, masked_e11_pipeline=False, masked_e8_gate_pipeline=False, masked_e6_pipeline=False, masked_wide_k_pipeline=False)
         if tile.masked_gate_e15_pipeline:
             if layout != "masked" or x.shape[1] != 64 or weights.shape[0] != 15:
                 raise ValueError("The E15 gate pipeline requires masked inputs with 15 experts and capacity 64.")
@@ -655,8 +693,8 @@ def down(x, weights, metadata, *, layout, out=None, tile=None):
     if x.shape[1]:
         default_tile = tile is None
         tile = tile or recommended_tiles(layout, x.shape[1], expert_groups=weights.shape[0])[1]
-        if tile.masked_e11_pipeline and not _supports_wave_down(x.device):
-            tile = replace(tile, masked_e11_pipeline=False)
+        if (tile.masked_e11_pipeline or tile.masked_e8_down_pipeline or tile.masked_e6_pipeline or tile.masked_wide_k_pipeline) and not _supports_wave_down(x.device):
+            tile = replace(tile, masked_e11_pipeline=False, masked_e8_down_pipeline=False, masked_e6_pipeline=False, masked_wide_k_pipeline=False)
         if tile.masked_down_adaptive and x.shape[1] != tile.m:
             raise ValueError("The masked capacity must match the adaptive down tile.")
         if (tile.masked_decode_gemv or tile.contiguous_decode_gemv) and not _supports_wave_down(x.device):
@@ -680,11 +718,39 @@ def _supports_wave_down(device):
     return getattr(properties, "gcnArchName", "").split(":")[0] == "gfx936"
 
 
+@lru_cache(maxsize=16)
+def _fused_sync_buffer(device):
+    return torch.zeros((16,), dtype=torch.int32, device=device)
+
+
 def forward(x, w_gate_up, w_down, metadata, routing_weights, *, layout,
             intermediate=None, out=None, gate_tile=None, down_tile=None, max_rows_per_expert=None):
     """Run one EP rank. Callers may supply their known largest expert load."""
     if w_gate_up.shape[:1] != w_down.shape[:1]:
         raise ValueError("Gate/up and down must use the same expert groups.")
+    if (
+        layout == "masked"
+        and gate_tile is None
+        and down_tile is None
+        and x.ndim == 3
+        and w_gate_up.ndim == 3
+        and w_gate_up.shape[0] == 8
+        and x.shape[1] == 32
+        and x.device.type == "cuda"
+        and _supports_wave_down(x.device)
+    ):
+        x_s, route_s, inter_s, _ = _storage(
+            x, w_gate_up, metadata, routing_weights, intermediate, layout=layout, gate_up=True
+        )
+        _, _, out_s, result = _storage(
+            inter_s, w_down, metadata, metadata, out, layout=layout, gate_up=False
+        )
+        with torch.cuda.device(x_s.device):
+            from masked_e11_tilelang import compile_masked_e8_fused
+
+            kernel = compile_masked_e8_fused()
+            kernel(x_s, w_gate_up, w_down, metadata, route_s, inter_s, out_s, _fused_sync_buffer(x_s.device))
+        return result
     if (
         layout in ("masked", "contiguous")
         and max_rows_per_expert is not None
